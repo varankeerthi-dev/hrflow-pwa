@@ -86,8 +86,11 @@ test('resolves active, overridden, and rescinded coverage independently from leg
 test('requires explicit override for active leave and detects attendance conflicts', () => {
   const coverage = { state: LEAVE_COVERAGE_STATES.ACTIVE, leaveType: 'Casual' }
 
-  assert.equal(requiresApprovedLeaveOverride(coverage, { status: 'Present' }), true)
-  assert.equal(requiresApprovedLeaveOverride(coverage, { leaveOverride: { confirmed: true, reason: 'Worked at site' } }), false)
+  assert.equal(requiresApprovedLeaveOverride(coverage, { status: 'Present', inTime: '09:00' }), true)
+  assert.equal(requiresApprovedLeaveOverride(coverage, { status: 'Absent' }), false)
+  assert.equal(requiresApprovedLeaveOverride(coverage, { isAbsent: true }), false)
+  assert.equal(requiresApprovedLeaveOverride(coverage, { status: 'Paid Leave' }), false)
+  assert.equal(requiresApprovedLeaveOverride(coverage, { status: 'Present', inTime: '09:00', leaveOverride: { confirmed: true, reason: 'Worked at site' } }), false)
   assert.equal(requiresApprovedLeaveOverride({ state: LEAVE_COVERAGE_STATES.OVERRIDDEN }, {}), false)
   assert.equal(hasLeaveCoverageConflict({ status: 'Present', inTime: '09:00' }, coverage), true)
   assert.equal(hasLeaveCoverageConflict({ status: 'Absent' }, coverage), false)

@@ -178,9 +178,11 @@ export const hasLeaveCoverageConflict = (attendanceRecord = {}, coverage = {}) =
   return hasPunch || ['worked', 'present', 'half-day'].includes(status)
 }
 
-export const requiresApprovedLeaveOverride = (coverage = null, attendanceRow = {}) => (
-  coverage?.state === LEAVE_COVERAGE_STATES.ACTIVE && attendanceRow?.leaveOverride?.confirmed !== true
-)
+export const requiresApprovedLeaveOverride = (coverage = null, attendanceRow = {}) => {
+  if (!coverage || coverage?.state !== LEAVE_COVERAGE_STATES.ACTIVE) return false
+  if (!hasLeaveCoverageConflict(attendanceRow, coverage)) return false
+  return attendanceRow?.leaveOverride?.confirmed !== true
+}
 
 export const approvedLeaveOverrideMessage = (coverage = {}, date = '') => (
   `Approved ${coverage?.leaveType || ''} leave exists for ${date}. Attendance is protected until HR or Admin confirms an override with a reason.`

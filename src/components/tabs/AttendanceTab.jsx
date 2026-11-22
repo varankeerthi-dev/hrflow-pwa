@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useEmployees } from '../../hooks/useEmployees'
 import { useAttendance, calcOT } from '../../hooks/useAttendance'
 import { db } from '../../lib/firebase'
-import { doc, getDoc, getDocs, query, updateDoc, arrayUnion, where } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, updateDoc, arrayUnion, where } from 'firebase/firestore'
 import Spinner from '../ui/Spinner'
 import Modal from '../ui/Modal'
 import TimePicker from '../ui/TimePicker'
@@ -651,9 +651,18 @@ const TimeEditableCell = ({ value, onChange, onShowPicker, disabled, backgroundC
 };
 
 function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect, handleClearRow, updateRow, showInTimePicker, setShowInTimePicker, showOutTimePicker, setShowOutTimePicker, validationErrors, allowanceCategories, allowanceSelections, toggleAllowance, remarksOptions, siteConfig, onOpenSiteTimings, handleAddRemarkOption, handleStatusChange, isSunday, isConfiguredHoliday, onOpenStatusModal, onOpenRemarksCopy, showRemarksCopyModal, activeRemarksCopyEmpId, selectedRemarksEmps, setSelectedRemarksEmps, handleRemarksCopySubmit, setShowRemarksCopyModal, setActiveRemarksCopyEmpId, activeEmployees }) {
+  const isLeaveActive = row?.leaveCoverage?.state === 'active'
   const eligible = row.employeeId && !row.isAbsent ? getEligibleAllowanceCategories(allowanceCategories, { employeeId: row.employeeId, outTime: row.outTime }) : []
   const selectedAllowances = allowanceSelections[row.employeeId] || []
-  const statusOptions = [{ id: 'Present', label: 'Present' }, { id: 'Absent', label: 'Absent' }, ...((row.status === 'Half-Day' || row.isHalfDay) ? [{ id: 'Half-Day', label: 'Half-Day' }] : []), ...(row.status === 'Off Day' ? [{ id: 'Off Day', label: 'Off Day' }] : []), ...(isSunday ? [{ id: 'SunWorked', label: 'Worked' }, { id: 'SunHoliday', label: 'Holiday' }] : []), ...(isConfiguredHoliday ? [{ id: 'Worked', label: 'Worked' }, { id: 'Holiday', label: 'Holiday' }] : [])]
+  const statusOptions = [
+    { id: 'Present', label: 'Present' },
+    { id: 'Absent', label: 'Absent' },
+    ...((row.status === 'Half-Day' || row.isHalfDay) ? [{ id: 'Half-Day', label: 'Half-Day' }] : []),
+    ...(row.status === 'Off Day' ? [{ id: 'Off Day', label: 'Off Day' }] : []),
+    ...(isSunday ? [{ id: 'SunWorked', label: 'Worked' }, { id: 'SunHoliday', label: 'Holiday' }] : []),
+    ...(isConfiguredHoliday ? [{ id: 'Worked', label: 'Worked' }, { id: 'Holiday', label: 'Holiday' }] : []),
+    ...((row.status && !['Present', 'Absent', 'Half-Day', 'Off Day', 'SunWorked', 'SunHoliday', 'Worked', 'Holiday'].includes(row.status)) ? [{ id: row.status, label: row.status }] : [])
+  ]
   const disabled = row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'
 
   if (!row.employeeId) {
@@ -671,7 +680,14 @@ function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect,
 	  return (
 	    <div className={`px-1 py-2 ${row.isAbsent ? 'bg-red-50/40' : (row.status === 'Half-Day' || row.isHalfDay) ? 'bg-amber-50/30' : row.status === 'Off Day' ? 'bg-blue-50/30' : ''}`}>
 	              <div className="relative flex items-center gap-1.5 min-w-0">
-	        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">{row.name}</div>
+	        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+	          <span className="truncate">{row.name}</span>
+	          {isLeaveActive && (
+	            <span className="inline-flex items-center gap-0.5 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700 shrink-0" title={`Approved ${row.leaveCoverage?.leaveType || 'Leave'}`}>
+	              🔒 {row.leaveCoverage?.leaveType || 'Leave'}
+	            </span>
+	          )}
+	        </div>
 	        <ShiftToggle value={row.shiftType} onChange={(shiftType) => updateRow(row.employeeId, 'shiftType', shiftType)} disabled={disabled} employeeName={row.name} />
 	        <select aria-label={`${row.name} attendance status`} value={row.status || 'Present'} onChange={(e) => { if (e.target.value === 'Half-Day') { onOpenStatusModal?.(row, 'Half-Day') } else if (e.target.value === 'Off Day') { onOpenStatusModal?.(row, 'Off Day') } else { handleStatusChange(row.employeeId, e.target.value) } }} className={`h-8 w-[72px] shrink-0 rounded-md px-1.5 text-[10px] font-semibold outline-none ${row.status === 'Absent' ? 'bg-red-50 text-red-700' : (row.status === 'Half-Day' || row.isHalfDay) ? 'bg-amber-50 text-amber-700 font-bold' : row.status === 'Off Day' ? 'bg-blue-50 text-blue-700 font-bold' : row.status === 'SunHoliday' || row.status === 'Holiday' ? 'bg-indigo-50 text-indigo-700' : row.status === 'SunWorked' || row.status === 'Worked' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
           {statusOptions.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
@@ -1629,6 +1645,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const [activeRemarksCopyEmpId, setActiveRemarksCopyEmpId] = useState(null)
   const [selectedRemarksEmps, setSelectedRemarksEmps] = useState([])
   const [statusResetConfirm, setStatusResetConfirm] = useState(null)
+  const [dailyCoverageByEmployee, setDailyCoverageByEmployee] = useState({})
 
   useEffect(() => () => {
     if (removalTimerRef.current) clearTimeout(removalTimerRef.current)
@@ -1933,13 +1950,49 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     if (!user?.orgId || !selectedDate) return
     Promise.all([
       fetchByDate(selectedDate),
-      getDocs(query(leaveCoverageCol(user.orgId), where('date', '==', selectedDate))),
-    ]).then(([records, coverageSnapshot]) => {
+      getDocs(query(leaveCoverageCol(user.orgId), where('date', '==', selectedDate))).catch(err => {
+        console.warn('Failed to fetch leave coverage:', err)
+        return { docs: [] }
+      }),
+      getDocs(query(
+        collection(db, 'organisations', user.orgId, 'requests'),
+        where('type', '==', 'Leave'),
+        where('status', '==', 'Approved')
+      )).catch(err => {
+        console.warn('Failed to fetch approved requests:', err)
+        return { docs: [] }
+      }),
+    ]).then(([records, coverageSnapshot, approvedRequestsSnap]) => {
       const coverageByEmployee = coverageSnapshot.docs.reduce((result, coverageDoc) => {
         const coverage = coverageDoc.data()
         if (coverage?.state === 'active' && coverage.employeeId) result[coverage.employeeId] = { id: coverageDoc.id, ...coverage }
         return result
       }, {})
+
+      // Also ensure any approved leave in 'requests' collection covering selectedDate is recognized
+      approvedRequestsSnap.docs.forEach(docSnap => {
+        const req = docSnap.data()
+        if (req.employeeId && req.fromDate) {
+          const from = req.fromDate
+          const to = req.toDate || req.fromDate
+          if (selectedDate >= from && selectedDate <= to) {
+            if (!coverageByEmployee[req.employeeId]) {
+              coverageByEmployee[req.employeeId] = {
+                id: docSnap.id,
+                employeeId: req.employeeId,
+                date: selectedDate,
+                requestId: docSnap.id,
+                leaveType: req.leaveType || 'Leave',
+                classification: 'paid_leave',
+                state: 'active',
+                source: 'approved_request',
+              }
+            }
+          }
+        }
+      })
+
+      setDailyCoverageByEmployee(coverageByEmployee)
       setExistingRecords(records)
       if (records.length > 0 || Object.keys(coverageByEmployee).length > 0) {
         // Enrich existing records with current employee data (e.g., minDailyHours)
@@ -1948,6 +2001,13 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
           const baseDate = record.inDate || record.date || selectedDate
           const shiftType = record.shiftType || emp?.shiftType || 'Day'
           const isOvernight = shiftType === 'Night' || shiftType === 'DN'
+          const coverage = coverageByEmployee[record.employeeId] || null
+          const isCoveredByLeave = coverage?.state === 'active'
+          const hasWorkingPunch = Boolean(
+            (record.inTime && record.inTime !== 'Absent' && record.inTime !== '-') ||
+            (record.outTime && record.outTime !== 'Absent' && record.outTime !== '-')
+          )
+
           return {
             ...record,
             inDate: record.inDate || baseDate,
@@ -1955,7 +2015,13 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             shiftType,
             outDate: isOvernight ? (record.outDate || getNextDateStr(baseDate)) : (record.inDate || baseDate),
             minDailyHours: record.minDailyHours || emp?.minDailyHours || 8,
-            leaveCoverage: coverageByEmployee[record.employeeId] || null,
+            leaveCoverage: coverage,
+            isAbsent: isCoveredByLeave && !hasWorkingPunch ? true : record.isAbsent,
+            isOnLeave: isCoveredByLeave || record.isOnLeave,
+            status: isCoveredByLeave && !hasWorkingPunch ? 'Absent' : record.status,
+            remarks: isCoveredByLeave && !hasWorkingPunch && (!record.remarks || record.remarks === emp?.site)
+              ? (coverage.leaveType ? `${coverage.leaveType} Leave` : 'On Leave')
+              : record.remarks,
           }
         })
 
@@ -1972,14 +2038,16 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
               inTime: '',
               outTime: '',
               otHours: '00:00',
-              remarks: '',
-              isAbsent: false,
+              remarks: coverage.leaveType ? `${coverage.leaveType} Leave` : 'On Leave',
+              isAbsent: true,
+              isOnLeave: true,
               sundayWorked: false,
               sundayHoliday: false,
               shiftType: employee?.shiftType || 'Day',
-              status: coverage.classification === 'paid_leave' ? 'Paid Leave' : 'Unpaid Leave',
+              status: 'Absent',
               minDailyHours: employee?.minDailyHours || 8,
               leaveCoverage: coverage,
+              isNew: true,
             }
           })
 
@@ -2041,26 +2109,40 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     
     // Map through ALL active employees to ensure everyone is included
     const mergedRows = activeEmployees.map(emp => {
+      const coverage = dailyCoverageByEmployee[emp.id] || null
+      const isCoveredByLeave = coverage?.state === 'active'
+
       // If we have an existing record, use it (enriched with latest emp data)
       if (existingMap.has(emp.id)) {
         const record = existingMap.get(emp.id)
         const baseDate = record.inDate || record.date || selectedDate
         const shiftType = record.shiftType || emp?.shiftType || 'Day'
         const isOvernight = shiftType === 'Night' || shiftType === 'DN'
+        const hasWorkingPunch = Boolean(
+          (record.inTime && record.inTime !== 'Absent' && record.inTime !== '-') ||
+          (record.outTime && record.outTime !== 'Absent' && record.outTime !== '-')
+        )
         return {
           ...record,
           inDate: record.inDate || baseDate,
           date: record.date || baseDate,
           shiftType,
           outDate: isOvernight ? (record.outDate || getNextDateStr(baseDate)) : (record.inDate || baseDate),
-          minDailyHours: record.minDailyHours || emp?.minDailyHours || 8
+          minDailyHours: record.minDailyHours || emp?.minDailyHours || 8,
+          leaveCoverage: coverage || record.leaveCoverage || null,
+          isAbsent: isCoveredByLeave && !hasWorkingPunch ? true : record.isAbsent,
+          isOnLeave: isCoveredByLeave || record.isOnLeave,
+          status: isCoveredByLeave && !hasWorkingPunch ? 'Absent' : record.status,
+          remarks: isCoveredByLeave && !hasWorkingPunch && (!record.remarks || record.remarks === emp?.site)
+            ? (coverage.leaveType ? `${coverage.leaveType} Leave` : 'On Leave')
+            : record.remarks,
         }
       }
       
       // Otherwise, generate a fresh row for this active employee
       const isBeforeJoined = emp.joinedDate && selectedDate < emp.joinedDate;
       const isAfterInactive = !isEmployeeActiveStatus(emp.status) && emp.inactiveFrom && selectedDate > emp.inactiveFrom;
-      const isAbsentState = isBeforeJoined || isAfterInactive;
+      const isAbsentState = isCoveredByLeave || isBeforeJoined || isAfterInactive;
 
       return {
         employeeId: emp.id,
@@ -2071,13 +2153,15 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
         outDate: selectedDate,
         outTime: '',
         otHours: '00:00',
-        remarks: emp.site || '',
+        remarks: isCoveredByLeave ? (coverage.leaveType ? `${coverage.leaveType} Leave` : 'On Leave') : (emp.site || ''),
         isAbsent: isAbsentState,
+        isOnLeave: isCoveredByLeave,
         sundayWorked: false,
         sundayHoliday: false,
-        shiftType: 'Day',
+        shiftType: emp.shiftType || 'Day',
         status: isAbsentState ? 'Absent' : 'Present',
         minDailyHours: emp.minDailyHours || 8,
+        leaveCoverage: coverage,
         isNew: true // Mark as new so it can be saved
       };
     })
@@ -2187,7 +2271,9 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
 
   const updateRow = (empId, field, value) => {
     const currentRow = rows.find((row) => row.employeeId === empId)
-    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed) {
+    const isConflictUpdate = ((field === 'inTime' || field === 'outTime') && value && value !== 'Absent' && value !== '-')
+      || (field === 'status' && ['Present', 'Worked', 'SunWorked', 'Half-Day'].includes(value))
+    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed && isConflictUpdate) {
       setLeaveOverrideTarget(currentRow)
       setLeaveOverrideReason('')
       return
@@ -2320,7 +2406,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     const currentRow = rows.find(r => r.employeeId === employeeId)
     if (!currentRow) return
 
-    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed) {
+    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed && !isAbsent) {
       setLeaveOverrideTarget(currentRow)
       setLeaveOverrideReason('')
       setStatusModalTarget(null)
@@ -2373,7 +2459,8 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const executeStatusChange = (empId, newStatus) => {
     const currentRow = rows.find((row) => row.employeeId === empId)
     if (!currentRow) return
-    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed) {
+    const isConflictStatus = ['Present', 'Worked', 'SunWorked', 'Half-Day'].includes(newStatus)
+    if (isLeaveProtected(currentRow) && !currentRow.leaveOverride?.confirmed && isConflictStatus) {
       setLeaveOverrideTarget(currentRow)
       setLeaveOverrideReason('')
       return

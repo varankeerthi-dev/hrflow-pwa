@@ -4,7 +4,7 @@ import { attendanceCol, attendanceDoc, leaveCoverageDoc } from '../lib/firestore
 import { db } from '../lib/firebase'
 import { useAuth } from './useAuth'
 import { isPeriodLocked } from '../lib/payrollLock'
-import { LEAVE_COVERAGE_STATES, approvedLeaveOverrideMessage, overrideActiveLeaveCoverage, requiresApprovedLeaveOverride } from '../lib/leaveLifecycle'
+import { LEAVE_COVERAGE_STATES, approvedLeaveOverrideMessage, hasLeaveCoverageConflict, overrideActiveLeaveCoverage, requiresApprovedLeaveOverride } from '../lib/leaveLifecycle'
 
 export function useAttendance(orgId) {
   const { user } = useAuth()
@@ -46,14 +46,18 @@ export function useAttendance(orgId) {
     const blockedOverride = coverageChecks.find(({ coverage, row, rowDate }) => coverage?.state === LEAVE_COVERAGE_STATES.ACTIVE && requiresApprovedLeaveOverride(coverage, row) && approvedLeaveOverrideMessage(coverage, rowDate))
     if (blockedOverride) throw new Error(approvedLeaveOverrideMessage(blockedOverride.coverage, blockedOverride.rowDate))
 
-    const overrides = coverageChecks.filter(({ coverage, row }) => coverage?.state === LEAVE_COVERAGE_STATES.ACTIVE && !requiresApprovedLeaveOverride(coverage, row))
+    const overrides = coverageChecks.filter(({ coverage, row }) => 
+      coverage?.state === LEAVE_COVERAGE_STATES.ACTIVE && 
+      hasLeaveCoverageConflict(row, coverage) && 
+      row?.leaveOverride?.confirmed === true
+    )
     await Promise.all(overrides.map(({ row, rowDate }) => overrideActiveLeaveCoverage({
       orgId,
       employeeId: row.employeeId,
       date: rowDate,
       actor: user,
       replacementClassification: String(row.status || (row.isAbsent ? 'absent' : 'worked')).toLowerCase(),
-      reason: row.leaveOverride.reason,
+      reason: row?.leaveOverride?.reason || 'Approved leave overridden by attendance entry',
     })))
 
     const writeStartedAt = performance.now()
@@ -61,10 +65,18 @@ export function useAttendance(orgId) {
       const batch = writeBatch(db)
       submitRows.slice(start, start + 450).forEach((row) => {
         const rowDate = row.date || row.inDate
+        const matchingCoverage = coverageChecks.find(c => c.row.employeeId === row.employeeId && c.rowDate === rowDate)?.coverage
+        const isCoveredByLeave = matchingCoverage?.state === LEAVE_COVERAGE_STATES.ACTIVE
+        const hasWorkingPunch = Boolean(
+          (row.inTime && row.inTime !== 'Absent' && row.inTime !== '-') ||
+          (row.outTime && row.outTime !== 'Absent' && row.outTime !== '-')
+        )
         const payload = {
           ...row,
           date: rowDate,
-          isAbsent: !!row.isAbsent,
+          isAbsent: isCoveredByLeave && !hasWorkingPunch ? true : !!row.isAbsent,
+          isOnLeave: isCoveredByLeave || !!row.isOnLeave,
+          leaveType: row.leaveType || matchingCoverage?.leaveType || null,
           sundayWorked: !!row.sundayWorked,
           sundayHoliday: !!row.sundayHoliday,
           updatedAt: serverTimestamp(),
