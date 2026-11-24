@@ -650,7 +650,7 @@ const TimeEditableCell = ({ value, onChange, onShowPicker, disabled, backgroundC
   );
 };
 
-function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect, handleClearRow, updateRow, showInTimePicker, setShowInTimePicker, showOutTimePicker, setShowOutTimePicker, validationErrors, allowanceCategories, allowanceSelections, toggleAllowance, remarksOptions, siteConfig, onOpenSiteTimings, handleAddRemarkOption, handleStatusChange, isSunday, isConfiguredHoliday, onOpenStatusModal, onOpenRemarksCopy, showRemarksCopyModal, activeRemarksCopyEmpId, selectedRemarksEmps, setSelectedRemarksEmps, handleRemarksCopySubmit, setShowRemarksCopyModal, setActiveRemarksCopyEmpId, activeEmployees }) {
+function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect, handleClearRow, updateRow, showInTimePicker, setShowInTimePicker, showOutTimePicker, setShowOutTimePicker, validationErrors, allowanceCategories, allowanceSelections, toggleAllowance, remarksOptions, siteConfig, onOpenSiteTimings, handleAddRemarkOption, handleStatusChange, isSunday, isConfiguredHoliday, onOpenStatusModal, onOpenRemarksCopy, onOpenTimeCopy }) {
   const isLeaveActive = row?.leaveCoverage?.state === 'active'
   const eligible = row.employeeId && !row.isAbsent ? getEligibleAllowanceCategories(allowanceCategories, { employeeId: row.employeeId, outTime: row.outTime }) : []
   const selectedAllowances = allowanceSelections[row.employeeId] || []
@@ -695,9 +695,25 @@ function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect,
         <button type="button" onClick={() => onOpenStatusModal?.(row, 'Half-Day')} className="h-8 w-6 shrink-0 text-gray-400 hover:text-amber-600 flex items-center justify-center active:bg-amber-50" title="More actions" aria-label="More actions"><MoreVertical size={14} /></button>
         <button onClick={() => handleClearRow(row.employeeId)} className="h-8 w-7 shrink-0 text-gray-400 active:text-red-500" aria-label="Clear attendance row"><X size={14} /></button>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)] items-start gap-1.5 pt-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1.4fr)] items-start gap-1.5 pt-1.5">
         <div className="relative min-w-0"><TimeEditableCell value={row.inTime} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onShowPicker={() => setShowInTimePicker(showInTimePicker === row.employeeId ? null : row.employeeId)} disabled={disabled} backgroundColor="#e8f4f8" rowIdx={idx} field="inTime" scope="compact-mobile" error={validationErrors[row.employeeId]} />{showInTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.inTime || '09:00'} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onClose={() => setShowInTimePicker(null)} />}</div>
-        <div className="relative min-w-0"><TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={disabled} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="compact-mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />{showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}</div>
+        <div className="relative min-w-0 flex items-center gap-1">
+          <div className="flex-1 min-w-0">
+            <TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={disabled} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="compact-mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />
+            {showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}
+          </div>
+          {(row.inTime || row.outTime) && !disabled && (
+            <button
+              type="button"
+              onClick={() => onOpenTimeCopy?.(row)}
+              className="h-7 w-7 shrink-0 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition-colors"
+              title="Copy time to other employees"
+              aria-label="Copy time to other employees"
+            >
+              <Copy size={12} />
+            </button>
+          )}
+        </div>
         <div className="relative min-w-0 flex items-center gap-1">
           <div className="flex-1 min-w-0">
             <RemarksDropdown
@@ -945,6 +961,330 @@ function CopyToRemarksDropdown({ activeEmployees, sourceRow, selectedEmps, setSe
       >
         <Copy size={12} /> Apply ({selectedEmps ? selectedEmps.length : 0})
       </button>
+    </div>
+  );
+}
+
+// ─── Mobile Remarks / Sites Copy Modal ──────────────────────────────────────
+function MobileRemarksCopyModal({ sourceRow, targetEmployees, selectedEmps, setSelectedEmps, onApply, onClose }) {
+  const sites = (sourceRow?.remarks || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const isEmpSelected = (empId) => {
+    return Array.isArray(selectedEmps) && selectedEmps.some(id => String(id) === String(empId));
+  };
+
+  const handleToggleEmp = (empId) => {
+    setSelectedEmps(prev => {
+      const arr = Array.isArray(prev) ? prev : [];
+      if (arr.some(id => String(id) === String(empId))) {
+        return arr.filter(id => String(id) !== String(empId));
+      } else {
+        return [...arr, empId];
+      }
+    });
+  };
+
+  const allSelected = targetEmployees.length > 0 && targetEmployees.every(e => isEmpSelected(e.id));
+
+  const handleToggleAll = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (allSelected) {
+      setSelectedEmps([]);
+    } else {
+      setSelectedEmps(targetEmployees.map(e => e.id));
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-slate-100">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 font-heading">Copy Site(s) / Remarks To</h3>
+            <p className="text-xs text-slate-500 font-body">From: <span className="font-semibold text-slate-800">{sourceRow?.name}</span></p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-4 space-y-3 font-body">
+          {/* Sites preview */}
+          <div className="bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-100">
+            <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-1.5 font-heading">
+              Sites / Remarks to copy
+            </p>
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+              {sites.length === 0 ? (
+                <span className="text-xs text-slate-400 italic">No remarks/sites</span>
+              ) : (
+                sites.map((site, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-white text-indigo-900 border border-indigo-200 shadow-2xs"
+                  >
+                    {site}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Employee checklist header */}
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-xs font-bold text-slate-700 font-heading">
+              Select Employees ({selectedEmps?.length || 0}/{targetEmployees.length})
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
+
+          {/* Target employee list */}
+          <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/30">
+            {targetEmployees.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400 italic">
+                No other employees in attendance table
+              </div>
+            ) : (
+              targetEmployees.map(emp => {
+                const selected = isEmpSelected(emp.id);
+                return (
+                  <div
+                    key={emp.id}
+                    onClick={() => handleToggleEmp(emp.id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors select-none ${
+                      selected ? 'bg-indigo-50/70' : 'hover:bg-white active:bg-slate-100'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      readOnly
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 pointer-events-none"
+                    />
+                    <span className={`text-xs truncate flex-1 ${selected ? 'font-semibold text-indigo-950' : 'font-medium text-slate-700'}`}>
+                      {emp.name}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2 p-3 bg-slate-50/70 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold font-body"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!selectedEmps || selectedEmps.length === 0}
+            onClick={onApply}
+            className="h-9 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-heading shadow-sm active:scale-[0.98] flex items-center gap-1.5 transition-all"
+          >
+            <Copy size={13} /> Apply ({selectedEmps ? selectedEmps.length : 0})
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Mobile Time Copy Modal ────────────────────────────────────────────────
+function MobileTimeCopyModal({ sourceRow, copyData, copyConfig, setCopyConfig, targetEmployees, selectedEmps, setSelectedEmps, onApply, onClose }) {
+  const inTimeVal = copyData?.inTime || sourceRow?.inTime || '';
+  const outTimeVal = copyData?.outTime || sourceRow?.outTime || '';
+
+  const isEmpSelected = (empId) => {
+    return Array.isArray(selectedEmps) && selectedEmps.some(id => String(id) === String(empId));
+  };
+
+  const handleToggleEmp = (empId) => {
+    setSelectedEmps(prev => {
+      const arr = Array.isArray(prev) ? prev : [];
+      if (arr.some(id => String(id) === String(empId))) {
+        return arr.filter(id => String(id) !== String(empId));
+      } else {
+        return [...arr, empId];
+      }
+    });
+  };
+
+  const allSelected = targetEmployees.length > 0 && targetEmployees.every(e => isEmpSelected(e.id));
+
+  const handleToggleAll = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (allSelected) {
+      setSelectedEmps([]);
+    } else {
+      setSelectedEmps(targetEmployees.map(e => e.id));
+    }
+  };
+
+  const canApply = Boolean(selectedEmps && selectedEmps.length > 0 && (copyConfig.inTime || copyConfig.outTime));
+
+  return (
+    <div
+      className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-slate-100">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 font-heading">Copy Time To</h3>
+            <p className="text-xs text-slate-500 font-body">From: <span className="font-semibold text-slate-800">{sourceRow?.name || copyData?.sourceName}</span></p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors"
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-4 space-y-3 font-body">
+          {/* Time Fields Selection */}
+          <div className="bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-100">
+            <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-2 font-heading">
+              Select Time to Copy
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                copyConfig.inTime ? 'bg-white border-indigo-300 shadow-2xs' : 'bg-slate-50/60 border-slate-200 opacity-60'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(copyConfig.inTime)}
+                  onChange={e => setCopyConfig(c => ({ ...c, inTime: e.target.checked }))}
+                  className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                />
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-bold uppercase text-indigo-700">In Time</span>
+                  <span className="block text-xs font-semibold text-slate-800 truncate">{inTimeVal || '--:--'}</span>
+                </div>
+              </label>
+
+              <label className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                copyConfig.outTime ? 'bg-white border-indigo-300 shadow-2xs' : 'bg-slate-50/60 border-slate-200 opacity-60'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(copyConfig.outTime)}
+                  onChange={e => setCopyConfig(c => ({ ...c, outTime: e.target.checked }))}
+                  className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                />
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-bold uppercase text-indigo-700">Out Time</span>
+                  <span className="block text-xs font-semibold text-slate-800 truncate">{outTimeVal || '--:--'}</span>
+                </div>
+              </label>
+            </div>
+            {!copyConfig.inTime && !copyConfig.outTime && (
+              <p className="text-[10px] text-amber-600 font-medium mt-1.5">Please check at least In Time or Out Time.</p>
+            )}
+          </div>
+
+          {/* Employee checklist header */}
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-xs font-bold text-slate-700 font-heading">
+              Select Employees ({selectedEmps?.length || 0}/{targetEmployees.length})
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
+
+          {/* Target employee list */}
+          <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/30">
+            {targetEmployees.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400 italic">
+                No other employees in attendance table
+              </div>
+            ) : (
+              targetEmployees.map(emp => {
+                const selected = isEmpSelected(emp.id);
+                return (
+                  <div
+                    key={emp.id}
+                    onClick={() => handleToggleEmp(emp.id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors select-none ${
+                      selected ? 'bg-indigo-50/70' : 'hover:bg-white active:bg-slate-100'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      readOnly
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 pointer-events-none"
+                    />
+                    <span className={`text-xs truncate flex-1 ${selected ? 'font-semibold text-indigo-950' : 'font-medium text-slate-700'}`}>
+                      {emp.name}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2 p-3 bg-slate-50/70 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold font-body"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canApply}
+            onClick={onApply}
+            className="h-9 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-heading shadow-sm active:scale-[0.98] flex items-center gap-1.5 transition-all"
+          >
+            <Copy size={13} /> Apply ({selectedEmps ? selectedEmps.length : 0})
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -2656,16 +2996,23 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const handleCopySubmit = () => {
     setDirty(true)
     setRows(prev => prev.map(r => {
-      if (selectedEmps.includes(r.employeeId)) {
+      const isTarget = selectedEmps.some(id => String(id) === String(r.employeeId)) || selectedEmps.includes(r.employeeId)
+      if (isTarget) {
         const baseDate = r.inDate || r.date || selectedDate
         const isOvernight = r.shiftType === 'Night' || r.shiftType === 'DN'
         const updated = { 
           ...r,
           inDate: r.inDate || baseDate,
-          outDate: isOvernight ? (copyData.outDate || getNextDateStr(baseDate)) : baseDate
+          outDate: isOvernight ? (copyData?.outDate || getNextDateStr(baseDate)) : baseDate
         }
-        if (copyConfig.inTime) updated.inTime = copyData.inTime
-        if (copyConfig.outTime) updated.outTime = copyData.outTime
+        if (copyConfig.inTime && copyData?.inTime) updated.inTime = copyData.inTime
+        if (copyConfig.outTime && copyData?.outTime) updated.outTime = copyData.outTime
+        if (updated.inTime || updated.outTime) {
+          if (updated.status === 'Absent') {
+            updated.status = 'Present'
+            updated.isAbsent = false
+          }
+        }
         updated.otHours = calcOT(
           updated.inTime, 
           updated.outTime, 
@@ -2678,6 +3025,27 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
       return r
     }))
     setShowCopyModal(false); setSelectedEmps([]); setActiveCopyEmpId(null);
+  }
+
+  const handleOpenTimeCopy = (row) => {
+    if (!row || !row.employeeId || (!row.inTime && !row.outTime)) return
+    setActiveCopyEmpId(row.employeeId)
+    setCopyData({
+      inTime: row.inTime || '',
+      outTime: row.outTime || '',
+      inDate: row.inDate,
+      outDate: row.outDate,
+      shiftType: row.shiftType,
+      sourceName: row.name
+    })
+    setCopyConfig({
+      inTime: Boolean(row.inTime),
+      outTime: Boolean(row.outTime)
+    })
+    setSelectedEmps([])
+    setShowCopyModal(true)
+    setShowRemarksCopyModal(false)
+    setActiveRemarksCopyEmpId(null)
   }
 
   const handleOpenRemarksCopy = (row) => {
@@ -2889,17 +3257,49 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             <div className="grid grid-cols-3 gap-2"><div className="rounded-lg bg-green-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-green-700">Present</div><div className="text-lg font-bold text-green-800">{rows.filter(r => !r.isAbsent && !r.sundayHoliday && r.status !== 'Off Day' && r.status !== 'Half-Day' && !r.isHalfDay && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-red-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-red-700">Absent</div><div className="text-lg font-bold text-red-800">{rows.filter(r => r.isAbsent && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-gray-100 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-gray-600">Total</div><div className="text-lg font-bold text-gray-800">{rows.filter(r => !r.isPlaceholder).length}</div></div></div>
             <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-100/80 p-1"><span className="pl-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Roster view</span><div className="flex items-center gap-1"><button type="button" onClick={() => setCompactMode(false)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${!compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={!compactMode}><LayoutGrid size={13} /> Cards</button><button type="button" onClick={() => setCompactMode(true)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={compactMode}><List size={13} /> Compact</button></div></div>
             <div className={compactMode ? 'divide-y divide-gray-100' : 'flex flex-col gap-3'}>{empLoading ? <div className="bg-white rounded-xl border border-gray-200 py-16 flex justify-center"><Spinner /></div> : rows.length === 0 ? <div className="bg-white rounded-xl border border-dashed border-gray-300 py-16 text-center text-sm text-gray-400">Generate active employees to begin.</div> : rows.map((row, idx) => {
-              if (compactMode) return <CompactAttendanceRow key={row.id || row.employeeId || `compact-mobile-${idx}`} row={row} idx={idx} employees={employees} rows={rows} handleEmployeeSelect={handleEmployeeSelect} handleClearRow={handleClearRow} updateRow={updateRow} showInTimePicker={showInTimePicker} setShowInTimePicker={setShowInTimePicker} showOutTimePicker={showOutTimePicker} setShowOutTimePicker={setShowOutTimePicker} validationErrors={validationErrors} allowanceCategories={allowanceCategories} allowanceSelections={allowanceSelections} toggleAllowance={toggleAllowance} remarksOptions={remarksOptions} siteConfig={siteConfig} onOpenSiteTimings={handleOpenSiteTimings} handleAddRemarkOption={handleAddRemarkOption} handleStatusChange={handleStatusChange} isSunday={isSunday} isConfiguredHoliday={isConfiguredHoliday} onOpenStatusModal={handleOpenStatusModal} onOpenRemarksCopy={handleOpenRemarksCopy} showRemarksCopyModal={showRemarksCopyModal} activeRemarksCopyEmpId={activeRemarksCopyEmpId} selectedRemarksEmps={selectedRemarksEmps} setSelectedRemarksEmps={setSelectedRemarksEmps} handleRemarksCopySubmit={handleRemarksCopySubmit} setShowRemarksCopyModal={setShowRemarksCopyModal} setActiveRemarksCopyEmpId={setActiveRemarksCopyEmpId} activeEmployees={activeEmployees} />
+              if (compactMode) return <CompactAttendanceRow key={row.id || row.employeeId || `compact-mobile-${idx}`} row={row} idx={idx} employees={employees} rows={rows} handleEmployeeSelect={handleEmployeeSelect} handleClearRow={handleClearRow} updateRow={updateRow} showInTimePicker={showInTimePicker} setShowInTimePicker={setShowInTimePicker} showOutTimePicker={showOutTimePicker} setShowOutTimePicker={setShowOutTimePicker} validationErrors={validationErrors} allowanceCategories={allowanceCategories} allowanceSelections={allowanceSelections} toggleAllowance={toggleAllowance} remarksOptions={remarksOptions} siteConfig={siteConfig} onOpenSiteTimings={handleOpenSiteTimings} handleAddRemarkOption={handleAddRemarkOption} handleStatusChange={handleStatusChange} isSunday={isSunday} isConfiguredHoliday={isConfiguredHoliday} onOpenStatusModal={handleOpenStatusModal} onOpenRemarksCopy={handleOpenRemarksCopy} onOpenTimeCopy={handleOpenTimeCopy} showRemarksCopyModal={showRemarksCopyModal} activeRemarksCopyEmpId={activeRemarksCopyEmpId} selectedRemarksEmps={selectedRemarksEmps} setSelectedRemarksEmps={setSelectedRemarksEmps} handleRemarksCopySubmit={handleRemarksCopySubmit} setShowRemarksCopyModal={setShowRemarksCopyModal} setActiveRemarksCopyEmpId={setActiveRemarksCopyEmpId} activeEmployees={activeEmployees} />
               const mobileStatusOptions = [{ id: 'Present', label: 'Present', color: 'green' }, { id: 'Absent', label: 'Absent', color: 'red' }, ...((row.status === 'Half-Day' || row.isHalfDay) ? [{ id: 'Half-Day', label: 'Half-Day', color: 'amber' }] : []), ...(row.status === 'Off Day' ? [{ id: 'Off Day', label: 'Off Day', color: 'blue' }] : []), ...(isSunday ? [{ id: 'SunWorked', label: 'Worked', color: 'amber' }, { id: 'SunHoliday', label: 'Holiday', color: 'indigo' }] : []), ...(isConfiguredHoliday ? [{ id: 'Worked', label: 'Worked', color: 'amber' }, { id: 'Holiday', label: 'Holiday', color: 'indigo' }] : [])]
               const eligible = row.employeeId && !row.isAbsent ? getEligibleAllowanceCategories(allowanceCategories, { employeeId: row.employeeId, outTime: row.outTime }) : []
               const selectedAllowances = allowanceSelections[row.employeeId] || []
               return <div key={row.id || row.employeeId || `mobile-${idx}`} className={`bg-white rounded-xl border border-gray-200 p-3 shadow-sm ${row.isAbsent ? 'border-red-200 bg-red-50/30' : (row.status === 'Half-Day' || row.isHalfDay) ? 'border-amber-200 bg-amber-50/20' : row.status === 'Off Day' ? 'border-blue-200 bg-blue-50/20' : ''}`}>
                 <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 flex-1 items-center gap-2">{row.employeeId ? <><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-gray-900">{row.name}</div>{(row.status === 'Half-Day' || row.isHalfDay) && <div className="text-[10px] font-semibold text-amber-600">HD: {row.halfDayReason || 'Half Day'}</div>}{row.status === 'Off Day' && <div className="text-[10px] font-semibold text-blue-600">Off: {row.offDayReason || 'Weekly Off'}</div>}</div><ShiftToggle value={row.shiftType} onChange={(shiftType) => updateRow(row.employeeId, 'shiftType', shiftType)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} employeeName={row.name} /></> : <select value="" onChange={(e) => handleEmployeeSelect(idx, e.target.value)} className="h-11 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"><option value="">Select employee…</option>{employees.filter(e => isEmployeeActiveStatus(e.status) && !e.hideInAttendance && !rows.some(r => r.employeeId === e.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}</div><div className="flex items-center gap-1"><button type="button" onClick={() => handleOpenStatusModal(row, 'Half-Day')} disabled={!row.employeeId} className="h-10 w-10 shrink-0 rounded-lg text-gray-400 hover:text-amber-600 flex items-center justify-center active:bg-amber-50 disabled:opacity-30" title="More actions" aria-label="More actions"><MoreVertical size={16} /></button><button onClick={() => handleClearRow(row.employeeId)} disabled={!row.employeeId} className="h-10 w-10 shrink-0 rounded-lg text-gray-400 flex items-center justify-center active:bg-red-50 active:text-red-500 disabled:opacity-30" aria-label="Clear attendance row"><X size={16} /></button></div></div>
-                {row.employeeId && <><div className="grid grid-cols-2 gap-2 pt-3"><div><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">In time</div><TimeEditableCell value={row.inTime} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onShowPicker={() => setShowInTimePicker(showInTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#e8f4f8" rowIdx={idx} field="inTime" scope="mobile" error={validationErrors[row.employeeId]} />{showInTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.inTime || '09:00'} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onClose={() => setShowInTimePicker(null)} />}</div><div><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Out time</div><TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />{showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}</div></div><div className="pt-3"><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{remarksLabel || 'Remarks'}</div>{row.remarks && !row.isAbsent && (<button type="button" onClick={() => handleOpenRemarksCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95"><Copy size={11} /> Copy to others</button>)}</div><div className="relative"><RemarksDropdown value={row.remarks || ''} onChange={val => updateRow(row.employeeId, 'remarks', val)} onAddOption={handleAddRemarkOption} options={siteConfig || remarksOptions} disabled={!row.employeeId || row.isAbsent} siteVisits={row.siteVisits || []} onSiteClick={(siteName) => handleOpenSiteTimings(row, siteName)} onEnter={() => handleOpenRemarksCopy(row)} onOpenCopy={() => handleOpenRemarksCopy(row)} className="w-full" /></div></div>{eligible.length > 0 && <div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Allowances</div><div className="grid grid-cols-1 gap-1.5">{eligible.map(cat => <label key={cat.id} className="min-h-10 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 text-xs text-gray-700"><input type="checkbox" checked={selectedAllowances.includes(cat.id)} onChange={() => toggleAllowance(row.employeeId, cat.id)} className="h-4 w-4 rounded border-gray-300 text-indigo-600" /><span className="min-w-0 flex-1 truncate">{cat.name}</span><span className="font-semibold text-emerald-700">₹{getAllowanceAmount(cat)}</span></label>)}</div></div>}<div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Attendance status</div><div className="flex flex-wrap gap-2">{mobileStatusOptions.map(st => <button key={st.id} onClick={() => handleStatusChange(row.employeeId, st.id)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold border ${row.status === st.id ? st.color === 'green' ? 'bg-green-100 text-green-700 border-green-200' : st.color === 'red' ? 'bg-red-100 text-red-700 border-red-200' : st.color === 'blue' ? 'bg-blue-100 text-blue-700 border-blue-200' : st.color === 'amber' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>{row.status === st.id ? '✓ ' : ''}{st.label}</button>)}</div></div></>}
+                {row.employeeId && <><div className="grid grid-cols-2 gap-2 pt-3"><div><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">In time</div><TimeEditableCell value={row.inTime} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onShowPicker={() => setShowInTimePicker(showInTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#e8f4f8" rowIdx={idx} field="inTime" scope="mobile" error={validationErrors[row.employeeId]} />{showInTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.inTime || '09:00'} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onClose={() => setShowInTimePicker(null)} />}</div><div><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Out time</div>{(row.inTime || row.outTime) && !row.isAbsent && (<button type="button" onClick={() => handleOpenTimeCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95" title="Copy time to other employees"><Copy size={11} /> Copy time</button>)}</div><TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />{showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}</div></div><div className="pt-3"><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{remarksLabel || 'Remarks'}</div>{row.remarks && !row.isAbsent && (<button type="button" onClick={() => handleOpenRemarksCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95"><Copy size={11} /> Copy to others</button>)}</div><div className="relative"><RemarksDropdown value={row.remarks || ''} onChange={val => updateRow(row.employeeId, 'remarks', val)} onAddOption={handleAddRemarkOption} options={siteConfig || remarksOptions} disabled={!row.employeeId || row.isAbsent} siteVisits={row.siteVisits || []} onSiteClick={(siteName) => handleOpenSiteTimings(row, siteName)} onEnter={() => handleOpenRemarksCopy(row)} onOpenCopy={() => handleOpenRemarksCopy(row)} className="w-full" /></div></div>{eligible.length > 0 && <div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Allowances</div><div className="grid grid-cols-1 gap-1.5">{eligible.map(cat => <label key={cat.id} className="min-h-10 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 text-xs text-gray-700"><input type="checkbox" checked={selectedAllowances.includes(cat.id)} onChange={() => toggleAllowance(row.employeeId, cat.id)} className="h-4 w-4 rounded border-gray-300 text-indigo-600" /><span className="min-w-0 flex-1 truncate">{cat.name}</span><span className="font-semibold text-emerald-700">₹{getAllowanceAmount(cat)}</span></label>)}</div></div>}<div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Attendance status</div><div className="flex flex-wrap gap-2">{mobileStatusOptions.map(st => <button key={st.id} onClick={() => handleStatusChange(row.employeeId, st.id)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold border ${row.status === st.id ? st.color === 'green' ? 'bg-green-100 text-green-700 border-green-200' : st.color === 'red' ? 'bg-red-100 text-red-700 border-red-200' : st.color === 'blue' ? 'bg-blue-100 text-blue-700 border-blue-200' : st.color === 'amber' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>{row.status === st.id ? '✓ ' : ''}{st.label}</button>)}</div></div></>}
               </div>
             })}</div>
             {pendingRemoval && <div className="fixed inset-x-3 bottom-[78px] z-[90] flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-3 py-2.5 text-white shadow-xl md:hidden" role="status" aria-live="polite"><span className="min-w-0 truncate text-xs">Removed {pendingRemoval.row.name || 'attendance row'}</span><button type="button" onClick={handleUndoClearRow} className="shrink-0 rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold text-white active:bg-white/25">Undo</button></div>}
             <div className="sticky bottom-2 z-30 rounded-xl border border-gray-200 bg-white/95 backdrop-blur-sm p-3 shadow-lg"><div className="flex items-center justify-between gap-3"><div className="min-w-0 text-[11px] text-gray-500 truncate">{hasGenerated ? 'Records ready to submit' : 'Generate active employees first'}</div>{rows.length > 0 && <button onClick={handleSubmit} disabled={saving || rows.length === 0} className="min-h-11 shrink-0 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Processing…' : 'Submit records'}</button>}</div>{saved && <div className="flex items-center gap-1.5 pt-2 text-xs font-medium text-green-600"><Check size={14} /> Successfully submitted</div>}</div>
+
+            {/* Mobile Copy Modals */}
+            {showRemarksCopyModal && activeRemarksCopyEmpId && (
+              <MobileRemarksCopyModal
+                sourceRow={rows.find(r => String(r.employeeId) === String(activeRemarksCopyEmpId)) || { name: remarksCopyData?.sourceName || 'Employee', remarks: remarksCopyData?.remarks }}
+                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(activeRemarksCopyEmpId))}
+                selectedEmps={selectedRemarksEmps}
+                setSelectedEmps={setSelectedRemarksEmps}
+                onApply={handleRemarksCopySubmit}
+                onClose={() => {
+                  setShowRemarksCopyModal(false)
+                  setActiveRemarksCopyEmpId(null)
+                }}
+              />
+            )}
+
+            {showCopyModal && activeCopyEmpId && (
+              <MobileTimeCopyModal
+                sourceRow={rows.find(r => String(r.employeeId) === String(activeCopyEmpId)) || { name: copyData?.sourceName || 'Employee', inTime: copyData?.inTime, outTime: copyData?.outTime }}
+                copyData={copyData}
+                copyConfig={copyConfig}
+                setCopyConfig={setCopyConfig}
+                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(activeCopyEmpId))}
+                selectedEmps={selectedEmps}
+                setSelectedEmps={setSelectedEmps}
+                onApply={handleCopySubmit}
+                onClose={() => {
+                  setShowCopyModal(false)
+                  setActiveCopyEmpId(null)
+                }}
+              />
+            )}
           </div>
           <div className="hidden md:flex flex-1 min-h-0 flex-col gap-3">
           {/* Date & Action Bar */}
