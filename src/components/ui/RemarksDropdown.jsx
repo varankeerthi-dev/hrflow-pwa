@@ -10,6 +10,15 @@ function formatTimeDisplay(time24) {
   return `${h12}:${String(m).padStart(2, '0')} ${p}`
 }
 
+function formatTimeCompact(time24) {
+  if (!time24) return ''
+  const [h, m] = time24.split(':').map(Number)
+  if (isNaN(h) || isNaN(m)) return time24
+  const p = h >= 12 ? 'p' : 'a'
+  const h12 = h % 12 || 12
+  return `${h12}:${String(m).padStart(2, '0')}${p}`
+}
+
 export default function RemarksDropdown({
   value,
   onChange,
@@ -152,7 +161,7 @@ export default function RemarksDropdown({
   return (
     <div className={`relative w-full ${className || ''}`} ref={containerRef}>
       <div
-        className={`w-full min-h-[28px] border rounded-md px-2 py-1 flex items-center gap-1 flex-wrap transition-colors ${
+        className={`w-full min-h-[28px] border rounded-md px-1.5 py-0.5 flex items-center gap-1 flex-wrap transition-colors ${
           disabled
             ? 'bg-zinc-50 border-zinc-100 cursor-not-allowed opacity-60'
             : isOpen
@@ -167,22 +176,35 @@ export default function RemarksDropdown({
       >
         {selectedValues.map((val, i) => {
           const visit = (siteVisits || []).find(v => v.siteName?.trim().toLowerCase() === val.trim().toLowerCase())
-          const inStr = visit?.inTime ? formatTimeDisplay(visit.inTime) : ''
-          const outStr = visit?.outTime ? formatTimeDisplay(visit.outTime) : ''
-          const hasTiming = inStr && outStr
+          const inFull = visit?.inTime ? formatTimeDisplay(visit.inTime) : ''
+          const outFull = visit?.outTime ? formatTimeDisplay(visit.outTime) : ''
+          const inCompact = visit?.inTime ? formatTimeCompact(visit.inTime) : ''
+          const outCompact = visit?.outTime ? formatTimeCompact(visit.outTime) : ''
+          const hasTiming = inFull && outFull
           const isOvernight = visit?.isOvernight
-          const timingText = hasTiming
-            ? `${inStr} → ${outStr}${isOvernight ? ' (+1d)' : ''}`
-            : inStr
-              ? `From ${inStr}`
-              : outStr
-                ? `Until ${outStr}`
+          const fullTimingText = hasTiming
+            ? `${inFull} → ${outFull}${isOvernight ? ' (+1d)' : ''}`
+            : inFull
+              ? `From ${inFull}`
+              : outFull
+                ? `Until ${outFull}`
                 : ''
+          const compactTimingText = hasTiming
+            ? `${inCompact}→${outCompact}${isOvernight ? '+1d' : ''}`
+            : inCompact
+              ? `${inCompact}→`
+              : outCompact
+                ? `→${outCompact}`
+                : ''
+          const isMulti = selectedValues.length >= 2
+          const displayTiming = isMulti ? compactTimingText : fullTimingText
 
           return (
             <span
               key={i}
-              className={`inline-flex flex-col rounded px-2 py-0.5 text-[11px] font-medium transition-all select-none ${
+              className={`inline-flex flex-col rounded transition-all select-none max-w-full font-medium ${
+                isMulti ? 'px-1.5 py-0.5 text-[10.5px] leading-tight' : 'px-2 py-0.5 text-[11.5px] leading-snug'
+              } ${
                 disabled
                   ? 'bg-zinc-200 text-zinc-500'
                   : onSiteClick
@@ -194,10 +216,10 @@ export default function RemarksDropdown({
                 e.stopPropagation()
                 onSiteClick(val)
               }}
-              title={onSiteClick ? `Click to edit timing for ${val}` : undefined}
+              title={onSiteClick ? `${val}${fullTimingText ? ` (${fullTimingText})` : ''} — Click to edit timing` : val}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <span className="font-semibold truncate">{val}</span>
+                <span className={`font-semibold truncate leading-tight ${isMulti ? 'max-w-[92px]' : 'max-w-[180px]'}`}>{val}</span>
                 {!disabled && (
                   <button
                     type="button"
@@ -205,16 +227,18 @@ export default function RemarksDropdown({
                     className="hover:bg-indigo-200 text-indigo-400 hover:text-indigo-800 rounded p-0.5 shrink-0 transition-colors"
                     title={`Remove ${val}`}
                   >
-                    <X size={10} />
+                    <X size={isMulti ? 9 : 10} />
                   </button>
                 )}
               </div>
-              {timingText ? (
-                <span className="text-[9px] font-mono text-indigo-600 font-semibold leading-tight whitespace-nowrap">
-                  {timingText}
+              {displayTiming ? (
+                <span className={`font-mono text-indigo-600 font-semibold whitespace-nowrap ${
+                  isMulti ? 'text-[9.5px] leading-tight' : 'text-[10.5px] leading-tight mt-0.5'
+                }`}>
+                  {displayTiming}
                 </span>
-              ) : selectedValues.length >= 2 ? (
-                <span className="text-[9px] text-amber-600 italic font-normal leading-tight whitespace-nowrap">
+              ) : isMulti ? (
+                <span className="text-[9.5px] text-amber-600 italic font-normal leading-tight whitespace-nowrap">
                   Set timing…
                 </span>
               ) : null}

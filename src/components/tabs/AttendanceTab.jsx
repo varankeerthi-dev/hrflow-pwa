@@ -227,8 +227,14 @@ function formatDate(date) {
 }
 
 function formatDateForInput(date) {
+  if (!date) return ''
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) return date.trim()
   const d = new Date(date)
-  return d.toISOString().split('T')[0]
+  if (isNaN(d.getTime())) return ''
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 // Display date as DD-MM-YYYY
@@ -625,7 +631,7 @@ const TimeEditableCell = ({ value, onChange, onShowPicker, disabled, backgroundC
               disabled={disabled}
               data-row={`${scope}-${rowIdx}`}
               data-field={field}
-              className="w-full bg-transparent border-none outline-none px-2 text-[13px] font-medium text-center tabular-nums text-gray-800 placeholder-gray-400/20 outline-none disabled:text-gray-400 h-7 cursor-text font-body"
+              className="w-full bg-transparent border-none outline-none px-1.5 text-[13px] font-medium text-center tabular-nums text-gray-800 placeholder-gray-400/20 outline-none disabled:text-gray-400 h-7 cursor-text font-body"
               placeholder={placeholder || "--:--"}
             />
             {isEditing && (
@@ -639,7 +645,7 @@ const TimeEditableCell = ({ value, onChange, onShowPicker, disabled, backgroundC
           type="button"
           onClick={(e) => { e.stopPropagation(); if (!disabled) onShowPicker(); }}
           disabled={disabled}
-          className="pr-2 text-gray-400 hover:text-indigo-600 cursor-pointer text-xs"
+          className="pr-1.5 shrink-0 text-gray-400 hover:text-indigo-600 cursor-pointer text-xs"
           aria-label="Open time picker"
         >
           🕐
@@ -753,7 +759,8 @@ function CopyToDropdown({ activeEmployees, copyConfig, setCopyConfig, selectedEm
 
   useEffect(() => {
     function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (!dropdownRef.current || dropdownRef.current.offsetParent === null) return;
+      if (!dropdownRef.current.contains(event.target)) {
         onClose();
       }
     }
@@ -816,7 +823,8 @@ function CopyToRemarksDropdown({ activeEmployees, sourceRow, selectedEmps, setSe
 
   useEffect(() => {
     function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (!dropdownRef.current || dropdownRef.current.offsetParent === null) return;
+      if (!dropdownRef.current.contains(event.target)) {
         if (event.target.closest && event.target.closest('.copy-remarks-dropdown-container')) {
           return;
         }
@@ -1002,11 +1010,15 @@ function MobileRemarksCopyModal({ sourceRow, targetEmployees, selectedEmps, setS
   return (
     <div
       className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
     >
       <div
         className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-100">
@@ -1154,11 +1166,15 @@ function MobileTimeCopyModal({ sourceRow, copyData, copyConfig, setCopyConfig, t
   return (
     <div
       className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
     >
       <div
         className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-100">
@@ -1934,6 +1950,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const [allowanceSelections, setAllowanceSelections] = useState({})
 
   const toggleAllowance = (employeeId, categoryId) => {
+    if (isFutureDate(selectedDate)) return
     setDirty(true)
     setAllowanceSelections(prev => {
       const current = prev[employeeId] || []
@@ -1984,6 +2001,14 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const [showRemarksCopyModal, setShowRemarksCopyModal] = useState(false)
   const [activeRemarksCopyEmpId, setActiveRemarksCopyEmpId] = useState(null)
   const [selectedRemarksEmps, setSelectedRemarksEmps] = useState([])
+  // Dedicated mobile copy modal state (kept separate so hidden desktop dropdown listeners never interfere)
+  const [mobileTimeCopyEmpId, setMobileTimeCopyEmpId] = useState(null)
+  const [mobileTimeCopyData, setMobileTimeCopyData] = useState(null)
+  const [mobileTimeCopyConfig, setMobileTimeCopyConfig] = useState({ inTime: true, outTime: true })
+  const [mobileSelectedTimeEmps, setMobileSelectedTimeEmps] = useState([])
+  const [mobileRemarksCopyEmpId, setMobileRemarksCopyEmpId] = useState(null)
+  const [mobileRemarksCopyData, setMobileRemarksCopyData] = useState(null)
+  const [mobileSelectedRemarksEmps, setMobileSelectedRemarksEmps] = useState([])
   const [statusResetConfirm, setStatusResetConfirm] = useState(null)
   const [dailyCoverageByEmployee, setDailyCoverageByEmployee] = useState({})
 
@@ -2266,9 +2291,15 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     return false
   }
 
+  const todayDateStr = formatDateForInput(new Date())
+
   const isFutureDate = (date) => {
-    return false
+    if (!date) return false
+    const dateStr = formatDateForInput(date)
+    return Boolean(dateStr && dateStr > todayDateStr)
   }
+
+  const isSelectedFutureDate = isFutureDate(selectedDate)
 
   useEffect(() => {
     if (!user?.orgId || !selectedDate) return
@@ -2579,6 +2610,10 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   }
 
   const handleEmployeeSelect = (rowIndex, empId) => {
+    if (isFutureDate(selectedDate)) {
+      alert('Attendance cannot be entered for future dates.')
+      return
+    }
     const emp = employees.find(e => e.id === empId)
     if (!emp) return
     setRows(prev => prev.map((r, idx) => {
@@ -2610,6 +2645,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   }
 
   const updateRow = (empId, field, value) => {
+    if (isFutureDate(selectedDate)) return
     const currentRow = rows.find((row) => row.employeeId === empId)
     const isConflictUpdate = ((field === 'inTime' || field === 'outTime') && value && value !== 'Absent' && value !== '-')
       || (field === 'status' && ['Present', 'Worked', 'SunWorked', 'Half-Day'].includes(value))
@@ -2714,6 +2750,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   }
 
   const handleOpenStatusModal = (row, type = 'Half-Day') => {
+    if (isFutureDate(selectedDate)) return
     setStatusModalTarget({
       employeeId: row.employeeId,
       employeeName: row.name,
@@ -2836,6 +2873,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   }
 
   const handleStatusChange = (empId, newStatus) => {
+    if (isFutureDate(selectedDate)) return
     const currentRow = rows.find((row) => row.employeeId === empId)
     if (!currentRow) return
 
@@ -2993,44 +3031,47 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     }
   }
 
-  const handleCopySubmit = () => {
+  const applyTimeCopy = (targetIds, sourceTimeData, timeConfig) => {
+    if (!Array.isArray(targetIds) || targetIds.length === 0) return
     setDirty(true)
     setRows(prev => prev.map(r => {
-      const isTarget = selectedEmps.some(id => String(id) === String(r.employeeId)) || selectedEmps.includes(r.employeeId)
-      if (isTarget) {
-        const baseDate = r.inDate || r.date || selectedDate
-        const isOvernight = r.shiftType === 'Night' || r.shiftType === 'DN'
-        const updated = { 
-          ...r,
-          inDate: r.inDate || baseDate,
-          outDate: isOvernight ? (copyData?.outDate || getNextDateStr(baseDate)) : baseDate
-        }
-        if (copyConfig.inTime && copyData?.inTime) updated.inTime = copyData.inTime
-        if (copyConfig.outTime && copyData?.outTime) updated.outTime = copyData.outTime
-        if (updated.inTime || updated.outTime) {
-          if (updated.status === 'Absent') {
-            updated.status = 'Present'
-            updated.isAbsent = false
-          }
-        }
-        updated.otHours = calcOT(
-          updated.inTime, 
-          updated.outTime, 
-          updated.inDate, 
-          updated.outDate, 
-          updated.minDailyHours || r.minDailyHours || 8
-        )
-        return updated
+      const isTarget = targetIds.some(id => String(id) === String(r.employeeId))
+      if (!isTarget) return r
+      const baseDate = r.inDate || r.date || selectedDate
+      const isOvernight = r.shiftType === 'Night' || r.shiftType === 'DN'
+      const updated = {
+        ...r,
+        inDate: r.inDate || baseDate,
+        outDate: isOvernight ? (sourceTimeData?.outDate || getNextDateStr(baseDate)) : baseDate
       }
-      return r
+      if (timeConfig.inTime && sourceTimeData?.inTime) updated.inTime = sourceTimeData.inTime
+      if (timeConfig.outTime && sourceTimeData?.outTime) updated.outTime = sourceTimeData.outTime
+      if (updated.inTime || updated.outTime) {
+        if (updated.status === 'Absent') {
+          updated.status = 'Present'
+          updated.isAbsent = false
+        }
+      }
+      updated.otHours = calcOT(
+        updated.inTime,
+        updated.outTime,
+        updated.inDate,
+        updated.outDate,
+        updated.minDailyHours || r.minDailyHours || 8
+      )
+      return updated
     }))
+  }
+
+  const handleCopySubmit = () => {
+    applyTimeCopy(selectedEmps, copyData, copyConfig)
     setShowCopyModal(false); setSelectedEmps([]); setActiveCopyEmpId(null);
   }
 
-  const handleOpenTimeCopy = (row) => {
+  const handleOpenMobileTimeCopy = (row) => {
     if (!row || !row.employeeId || (!row.inTime && !row.outTime)) return
-    setActiveCopyEmpId(row.employeeId)
-    setCopyData({
+    setMobileTimeCopyEmpId(row.employeeId)
+    setMobileTimeCopyData({
       inTime: row.inTime || '',
       outTime: row.outTime || '',
       inDate: row.inDate,
@@ -3038,14 +3079,19 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
       shiftType: row.shiftType,
       sourceName: row.name
     })
-    setCopyConfig({
+    setMobileTimeCopyConfig({
       inTime: Boolean(row.inTime),
       outTime: Boolean(row.outTime)
     })
-    setSelectedEmps([])
-    setShowCopyModal(true)
-    setShowRemarksCopyModal(false)
-    setActiveRemarksCopyEmpId(null)
+    setMobileSelectedTimeEmps([])
+    setMobileRemarksCopyEmpId(null)
+  }
+
+  const handleMobileTimeCopySubmit = () => {
+    applyTimeCopy(mobileSelectedTimeEmps, mobileTimeCopyData, mobileTimeCopyConfig)
+    setMobileTimeCopyEmpId(null)
+    setMobileTimeCopyData(null)
+    setMobileSelectedTimeEmps([])
   }
 
   const handleOpenRemarksCopy = (row) => {
@@ -3062,22 +3108,34 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     setActiveCopyEmpId(null)
   }
 
-  const handleRemarksCopySubmit = () => {
-    if (!activeRemarksCopyEmpId || !selectedRemarksEmps || selectedRemarksEmps.length === 0) return
+  const handleOpenMobileRemarksCopy = (row) => {
+    if (!row || !row.employeeId || !row.remarks) return
+    setMobileRemarksCopyEmpId(row.employeeId)
+    setMobileRemarksCopyData({
+      remarks: row.remarks,
+      siteVisits: row.siteVisits || [],
+      sourceName: row.name
+    })
+    setMobileSelectedRemarksEmps([])
+    setMobileTimeCopyEmpId(null)
+  }
+
+  const applyRemarksCopy = (sourceEmpId, fallbackData, targetIds) => {
+    if (!sourceEmpId || !targetIds || targetIds.length === 0) return
     setDirty(true)
 
-    const sourceRow = rows.find(r => String(r.employeeId) === String(activeRemarksCopyEmpId))
-    const sourceRemarks = sourceRow?.remarks || remarksCopyData?.remarks || ''
+    const sourceRow = rows.find(r => String(r.employeeId) === String(sourceEmpId))
+    const sourceRemarks = sourceRow?.remarks || fallbackData?.remarks || ''
     if (!sourceRemarks) return
 
     const sourceVisits = Array.isArray(sourceRow?.siteVisits) && sourceRow.siteVisits.length > 0
       ? sourceRow.siteVisits
-      : Array.isArray(remarksCopyData?.siteVisits)
-        ? remarksCopyData.siteVisits
+      : Array.isArray(fallbackData?.siteVisits)
+        ? fallbackData.siteVisits
         : []
 
     setRows(prev => prev.map(r => {
-      const isTarget = selectedRemarksEmps.some(id => String(id) === String(r.employeeId))
+      const isTarget = targetIds.some(id => String(id) === String(r.employeeId))
       if (isTarget) {
         if (isLeaveProtected(r) && !r.leaveOverride?.confirmed) {
           return r
@@ -3126,11 +3184,21 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
       }
       return r
     }))
+  }
 
+  const handleRemarksCopySubmit = () => {
+    applyRemarksCopy(activeRemarksCopyEmpId, remarksCopyData, selectedRemarksEmps)
     setShowRemarksCopyModal(false)
     setSelectedRemarksEmps([])
     setActiveRemarksCopyEmpId(null)
     setRemarksCopyData(null)
+  }
+
+  const handleMobileRemarksCopySubmit = () => {
+    applyRemarksCopy(mobileRemarksCopyEmpId, mobileRemarksCopyData, mobileSelectedRemarksEmps)
+    setMobileRemarksCopyEmpId(null)
+    setMobileSelectedRemarksEmps([])
+    setMobileRemarksCopyData(null)
   }
 
   const handleMarkAllHoliday = async () => {
@@ -3246,57 +3314,60 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
           <div className="md:hidden flex flex-col gap-3">
             <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
               <div className="flex items-center gap-2">
-                <button onClick={() => setSelectedDate(d => { const nd = new Date(d); nd.setDate(nd.getDate() - 1); return formatDateForInput(nd); })} className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 bg-gray-50 text-gray-500 flex items-center justify-center" aria-label="Previous day"><ChevronLeft size={18} /></button>
-                <DatePicker selected={parseISO(selectedDate)} onChange={(date) => { if (date) setSelectedDate(formatDateForInput(date)) }} dateFormat="dd MMM yyyy" popperClassName="z-[99999]" popperProps={{ strategy: 'fixed', placement: 'bottom-start' }} dayStyle={(date) => isHolidayDate(date) ? { color: '#dc2626' } : {}} customInput={<button type="button" className="h-11 flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-gray-800 text-left">{format(parseISO(selectedDate), 'dd MMM yyyy')}</button>} />
-                <button onClick={() => setSelectedDate(d => { const nd = new Date(d); nd.setDate(nd.getDate() + 1); return formatDateForInput(nd); })} className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 bg-gray-50 text-gray-500 flex items-center justify-center" aria-label="Next day"><ChevronRight size={18} /></button>
+                <button onClick={() => setSelectedDate(d => { const nd = parseISO(d); nd.setDate(nd.getDate() - 1); return formatDateForInput(nd); })} className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 bg-gray-50 text-gray-500 flex items-center justify-center" aria-label="Previous day"><ChevronLeft size={18} /></button>
+                <DatePicker selected={parseISO(selectedDate)} onChange={(date) => { if (date && !isFutureDate(date)) setSelectedDate(formatDateForInput(date)) }} maxDate={new Date()} dateFormat="dd MMM yyyy" popperClassName="z-[99999]" popperProps={{ strategy: 'fixed', placement: 'bottom-start' }} dayStyle={(date) => isHolidayDate(date) ? { color: '#dc2626' } : {}} customInput={<button type="button" className="h-11 flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-gray-800 text-left">{format(parseISO(selectedDate), 'dd MMM yyyy')}</button>} />
+                <button onClick={() => setSelectedDate(d => { const nd = parseISO(d); nd.setDate(nd.getDate() + 1); const nextStr = formatDateForInput(nd); return isFutureDate(nextStr) ? d : nextStr; })} disabled={selectedDate >= todayDateStr} className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 bg-gray-50 text-gray-500 flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed" aria-label="Next day"><ChevronRight size={18} /></button>
                 <span className="shrink-0 text-sm font-bold text-indigo-600">{formatDate(selectedDate).split(' ')[0]}</span>
               </div>
-              {(isSunday || isConfiguredHoliday) && <div className="flex items-center justify-end gap-3 pt-3"><span className={`text-[11px] font-semibold uppercase tracking-wide ${isSunday ? 'text-orange-600' : 'text-purple-600'}`}>{isSunday ? 'Sunday' : 'Holiday'}</span><button onClick={handleMarkAllHoliday} disabled={saving || !rows.length} className="min-h-10 px-3 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-semibold disabled:opacity-50">{saving ? 'Marking…' : 'Mark all holiday'}</button></div>}
+              {isSelectedFutureDate && <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Attendance cannot be entered for future dates.</div>}
+              {(isSunday || isConfiguredHoliday) && <div className="flex items-center justify-end gap-3 pt-3"><span className={`text-[11px] font-semibold uppercase tracking-wide ${isSunday ? 'text-orange-600' : 'text-purple-600'}`}>{isSunday ? 'Sunday' : 'Holiday'}</span><button onClick={handleMarkAllHoliday} disabled={saving || !rows.length || isSelectedFutureDate} className="min-h-10 px-3 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-semibold disabled:opacity-50">{saving ? 'Marking…' : 'Mark all holiday'}</button></div>}
             </div>
-            <div className="grid grid-cols-2 gap-2"><button onClick={handleAddRow} className="min-h-11 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center justify-center gap-2"><Plus size={15} /> Add row</button><button onClick={handleGenerate} className="min-h-11 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-2">Generate active</button></div>
+            <div className="grid grid-cols-2 gap-2"><button onClick={handleAddRow} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"><Plus size={15} /> Add row</button><button onClick={handleGenerate} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">Generate active</button></div>
             <div className="grid grid-cols-3 gap-2"><div className="rounded-lg bg-green-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-green-700">Present</div><div className="text-lg font-bold text-green-800">{rows.filter(r => !r.isAbsent && !r.sundayHoliday && r.status !== 'Off Day' && r.status !== 'Half-Day' && !r.isHalfDay && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-red-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-red-700">Absent</div><div className="text-lg font-bold text-red-800">{rows.filter(r => r.isAbsent && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-gray-100 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-gray-600">Total</div><div className="text-lg font-bold text-gray-800">{rows.filter(r => !r.isPlaceholder).length}</div></div></div>
             <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-100/80 p-1"><span className="pl-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Roster view</span><div className="flex items-center gap-1"><button type="button" onClick={() => setCompactMode(false)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${!compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={!compactMode}><LayoutGrid size={13} /> Cards</button><button type="button" onClick={() => setCompactMode(true)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={compactMode}><List size={13} /> Compact</button></div></div>
             <div className={compactMode ? 'divide-y divide-gray-100' : 'flex flex-col gap-3'}>{empLoading ? <div className="bg-white rounded-xl border border-gray-200 py-16 flex justify-center"><Spinner /></div> : rows.length === 0 ? <div className="bg-white rounded-xl border border-dashed border-gray-300 py-16 text-center text-sm text-gray-400">Generate active employees to begin.</div> : rows.map((row, idx) => {
-              if (compactMode) return <CompactAttendanceRow key={row.id || row.employeeId || `compact-mobile-${idx}`} row={row} idx={idx} employees={employees} rows={rows} handleEmployeeSelect={handleEmployeeSelect} handleClearRow={handleClearRow} updateRow={updateRow} showInTimePicker={showInTimePicker} setShowInTimePicker={setShowInTimePicker} showOutTimePicker={showOutTimePicker} setShowOutTimePicker={setShowOutTimePicker} validationErrors={validationErrors} allowanceCategories={allowanceCategories} allowanceSelections={allowanceSelections} toggleAllowance={toggleAllowance} remarksOptions={remarksOptions} siteConfig={siteConfig} onOpenSiteTimings={handleOpenSiteTimings} handleAddRemarkOption={handleAddRemarkOption} handleStatusChange={handleStatusChange} isSunday={isSunday} isConfiguredHoliday={isConfiguredHoliday} onOpenStatusModal={handleOpenStatusModal} onOpenRemarksCopy={handleOpenRemarksCopy} onOpenTimeCopy={handleOpenTimeCopy} showRemarksCopyModal={showRemarksCopyModal} activeRemarksCopyEmpId={activeRemarksCopyEmpId} selectedRemarksEmps={selectedRemarksEmps} setSelectedRemarksEmps={setSelectedRemarksEmps} handleRemarksCopySubmit={handleRemarksCopySubmit} setShowRemarksCopyModal={setShowRemarksCopyModal} setActiveRemarksCopyEmpId={setActiveRemarksCopyEmpId} activeEmployees={activeEmployees} />
+              if (compactMode) return <CompactAttendanceRow key={row.id || row.employeeId || `compact-mobile-${idx}`} row={row} idx={idx} employees={employees} rows={rows} handleEmployeeSelect={handleEmployeeSelect} handleClearRow={handleClearRow} updateRow={updateRow} showInTimePicker={showInTimePicker} setShowInTimePicker={setShowInTimePicker} showOutTimePicker={showOutTimePicker} setShowOutTimePicker={setShowOutTimePicker} validationErrors={validationErrors} allowanceCategories={allowanceCategories} allowanceSelections={allowanceSelections} toggleAllowance={toggleAllowance} remarksOptions={remarksOptions} siteConfig={siteConfig} onOpenSiteTimings={handleOpenSiteTimings} handleAddRemarkOption={handleAddRemarkOption} handleStatusChange={handleStatusChange} isSunday={isSunday} isConfiguredHoliday={isConfiguredHoliday} onOpenStatusModal={handleOpenStatusModal} onOpenRemarksCopy={handleOpenMobileRemarksCopy} onOpenTimeCopy={handleOpenMobileTimeCopy} />
               const mobileStatusOptions = [{ id: 'Present', label: 'Present', color: 'green' }, { id: 'Absent', label: 'Absent', color: 'red' }, ...((row.status === 'Half-Day' || row.isHalfDay) ? [{ id: 'Half-Day', label: 'Half-Day', color: 'amber' }] : []), ...(row.status === 'Off Day' ? [{ id: 'Off Day', label: 'Off Day', color: 'blue' }] : []), ...(isSunday ? [{ id: 'SunWorked', label: 'Worked', color: 'amber' }, { id: 'SunHoliday', label: 'Holiday', color: 'indigo' }] : []), ...(isConfiguredHoliday ? [{ id: 'Worked', label: 'Worked', color: 'amber' }, { id: 'Holiday', label: 'Holiday', color: 'indigo' }] : [])]
               const eligible = row.employeeId && !row.isAbsent ? getEligibleAllowanceCategories(allowanceCategories, { employeeId: row.employeeId, outTime: row.outTime }) : []
               const selectedAllowances = allowanceSelections[row.employeeId] || []
               return <div key={row.id || row.employeeId || `mobile-${idx}`} className={`bg-white rounded-xl border border-gray-200 p-3 shadow-sm ${row.isAbsent ? 'border-red-200 bg-red-50/30' : (row.status === 'Half-Day' || row.isHalfDay) ? 'border-amber-200 bg-amber-50/20' : row.status === 'Off Day' ? 'border-blue-200 bg-blue-50/20' : ''}`}>
                 <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 flex-1 items-center gap-2">{row.employeeId ? <><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-gray-900">{row.name}</div>{(row.status === 'Half-Day' || row.isHalfDay) && <div className="text-[10px] font-semibold text-amber-600">HD: {row.halfDayReason || 'Half Day'}</div>}{row.status === 'Off Day' && <div className="text-[10px] font-semibold text-blue-600">Off: {row.offDayReason || 'Weekly Off'}</div>}</div><ShiftToggle value={row.shiftType} onChange={(shiftType) => updateRow(row.employeeId, 'shiftType', shiftType)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} employeeName={row.name} /></> : <select value="" onChange={(e) => handleEmployeeSelect(idx, e.target.value)} className="h-11 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"><option value="">Select employee…</option>{employees.filter(e => isEmployeeActiveStatus(e.status) && !e.hideInAttendance && !rows.some(r => r.employeeId === e.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}</div><div className="flex items-center gap-1"><button type="button" onClick={() => handleOpenStatusModal(row, 'Half-Day')} disabled={!row.employeeId} className="h-10 w-10 shrink-0 rounded-lg text-gray-400 hover:text-amber-600 flex items-center justify-center active:bg-amber-50 disabled:opacity-30" title="More actions" aria-label="More actions"><MoreVertical size={16} /></button><button onClick={() => handleClearRow(row.employeeId)} disabled={!row.employeeId} className="h-10 w-10 shrink-0 rounded-lg text-gray-400 flex items-center justify-center active:bg-red-50 active:text-red-500 disabled:opacity-30" aria-label="Clear attendance row"><X size={16} /></button></div></div>
-                {row.employeeId && <><div className="grid grid-cols-2 gap-2 pt-3"><div><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">In time</div><TimeEditableCell value={row.inTime} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onShowPicker={() => setShowInTimePicker(showInTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#e8f4f8" rowIdx={idx} field="inTime" scope="mobile" error={validationErrors[row.employeeId]} />{showInTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.inTime || '09:00'} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onClose={() => setShowInTimePicker(null)} />}</div><div><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Out time</div>{(row.inTime || row.outTime) && !row.isAbsent && (<button type="button" onClick={() => handleOpenTimeCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95" title="Copy time to other employees"><Copy size={11} /> Copy time</button>)}</div><TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />{showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}</div></div><div className="pt-3"><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{remarksLabel || 'Remarks'}</div>{row.remarks && !row.isAbsent && (<button type="button" onClick={() => handleOpenRemarksCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95"><Copy size={11} /> Copy to others</button>)}</div><div className="relative"><RemarksDropdown value={row.remarks || ''} onChange={val => updateRow(row.employeeId, 'remarks', val)} onAddOption={handleAddRemarkOption} options={siteConfig || remarksOptions} disabled={!row.employeeId || row.isAbsent} siteVisits={row.siteVisits || []} onSiteClick={(siteName) => handleOpenSiteTimings(row, siteName)} onEnter={() => handleOpenRemarksCopy(row)} onOpenCopy={() => handleOpenRemarksCopy(row)} className="w-full" /></div></div>{eligible.length > 0 && <div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Allowances</div><div className="grid grid-cols-1 gap-1.5">{eligible.map(cat => <label key={cat.id} className="min-h-10 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 text-xs text-gray-700"><input type="checkbox" checked={selectedAllowances.includes(cat.id)} onChange={() => toggleAllowance(row.employeeId, cat.id)} className="h-4 w-4 rounded border-gray-300 text-indigo-600" /><span className="min-w-0 flex-1 truncate">{cat.name}</span><span className="font-semibold text-emerald-700">₹{getAllowanceAmount(cat)}</span></label>)}</div></div>}<div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Attendance status</div><div className="flex flex-wrap gap-2">{mobileStatusOptions.map(st => <button key={st.id} onClick={() => handleStatusChange(row.employeeId, st.id)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold border ${row.status === st.id ? st.color === 'green' ? 'bg-green-100 text-green-700 border-green-200' : st.color === 'red' ? 'bg-red-100 text-red-700 border-red-200' : st.color === 'blue' ? 'bg-blue-100 text-blue-700 border-blue-200' : st.color === 'amber' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>{row.status === st.id ? '✓ ' : ''}{st.label}</button>)}</div></div></>}
+                {row.employeeId && <><div className="grid grid-cols-2 gap-2 pt-3"><div><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">In time</div><TimeEditableCell value={row.inTime} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onShowPicker={() => setShowInTimePicker(showInTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#e8f4f8" rowIdx={idx} field="inTime" scope="mobile" error={validationErrors[row.employeeId]} />{showInTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.inTime || '09:00'} onChange={(time) => updateRow(row.employeeId, 'inTime', time)} onClose={() => setShowInTimePicker(null)} />}</div><div><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Out time</div>{(row.inTime || row.outTime) && !row.isAbsent && (<button type="button" onClick={() => handleOpenMobileTimeCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95" title="Copy time to other employees"><Copy size={11} /> Copy time</button>)}</div><TimeEditableCell value={row.outTime} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onShowPicker={() => setShowOutTimePicker(showOutTimePicker === row.employeeId ? null : row.employeeId)} disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day'} backgroundColor="#fff4e8" rowIdx={idx} field="outTime" scope="mobile" placeholder="09:00 PM" error={validationErrors[row.employeeId]} />{showOutTimePicker === row.employeeId && <TimePicker variant="attendance" value={row.outTime || '21:00'} onChange={(time) => updateRow(row.employeeId, 'outTime', time)} onClose={() => setShowOutTimePicker(null)} />}</div></div><div className="pt-3"><div className="flex items-center justify-between pb-1"><div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{remarksLabel || 'Remarks'}</div>{row.remarks && !row.isAbsent && (<button type="button" onClick={() => handleOpenMobileRemarksCopy(row)} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 active:scale-95"><Copy size={11} /> Copy to others</button>)}</div><div className="relative"><RemarksDropdown value={row.remarks || ''} onChange={val => updateRow(row.employeeId, 'remarks', val)} onAddOption={handleAddRemarkOption} options={siteConfig || remarksOptions} disabled={!row.employeeId || row.isAbsent} siteVisits={row.siteVisits || []} onSiteClick={(siteName) => handleOpenSiteTimings(row, siteName)} onEnter={() => handleOpenMobileRemarksCopy(row)} onOpenCopy={() => handleOpenMobileRemarksCopy(row)} className="w-full" /></div></div>{eligible.length > 0 && <div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Allowances</div><div className="grid grid-cols-1 gap-1.5">{eligible.map(cat => <label key={cat.id} className="min-h-10 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 text-xs text-gray-700"><input type="checkbox" checked={selectedAllowances.includes(cat.id)} onChange={() => toggleAllowance(row.employeeId, cat.id)} className="h-4 w-4 rounded border-gray-300 text-indigo-600" /><span className="min-w-0 flex-1 truncate">{cat.name}</span><span className="font-semibold text-emerald-700">₹{getAllowanceAmount(cat)}</span></label>)}</div></div>}<div className="pt-3"><div className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Attendance status</div><div className="flex flex-wrap gap-2">{mobileStatusOptions.map(st => <button key={st.id} onClick={() => handleStatusChange(row.employeeId, st.id)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold border ${row.status === st.id ? st.color === 'green' ? 'bg-green-100 text-green-700 border-green-200' : st.color === 'red' ? 'bg-red-100 text-red-700 border-red-200' : st.color === 'blue' ? 'bg-blue-100 text-blue-700 border-blue-200' : st.color === 'amber' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>{row.status === st.id ? '✓ ' : ''}{st.label}</button>)}</div></div></>}
               </div>
             })}</div>
             {pendingRemoval && <div className="fixed inset-x-3 bottom-[78px] z-[90] flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-3 py-2.5 text-white shadow-xl md:hidden" role="status" aria-live="polite"><span className="min-w-0 truncate text-xs">Removed {pendingRemoval.row.name || 'attendance row'}</span><button type="button" onClick={handleUndoClearRow} className="shrink-0 rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold text-white active:bg-white/25">Undo</button></div>}
-            <div className="sticky bottom-2 z-30 rounded-xl border border-gray-200 bg-white/95 backdrop-blur-sm p-3 shadow-lg"><div className="flex items-center justify-between gap-3"><div className="min-w-0 text-[11px] text-gray-500 truncate">{hasGenerated ? 'Records ready to submit' : 'Generate active employees first'}</div>{rows.length > 0 && <button onClick={handleSubmit} disabled={saving || rows.length === 0} className="min-h-11 shrink-0 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Processing…' : 'Submit records'}</button>}</div>{saved && <div className="flex items-center gap-1.5 pt-2 text-xs font-medium text-green-600"><Check size={14} /> Successfully submitted</div>}</div>
+            <div className="sticky bottom-2 z-30 rounded-xl border border-gray-200 bg-white/95 backdrop-blur-sm p-3 shadow-lg"><div className="flex items-center justify-between gap-3"><div className="min-w-0 text-[11px] text-gray-500 truncate">{isSelectedFutureDate ? 'Future dates cannot be marked' : hasGenerated ? 'Records ready to submit' : 'Generate active employees first'}</div>{rows.length > 0 && <button onClick={handleSubmit} disabled={saving || rows.length === 0 || isSelectedFutureDate} className="min-h-11 shrink-0 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed">{saving ? 'Processing…' : 'Submit records'}</button>}</div>{saved && <div className="flex items-center gap-1.5 pt-2 text-xs font-medium text-green-600"><Check size={14} /> Successfully submitted</div>}</div>
 
             {/* Mobile Copy Modals */}
-            {showRemarksCopyModal && activeRemarksCopyEmpId && (
+            {mobileRemarksCopyEmpId && (
               <MobileRemarksCopyModal
-                sourceRow={rows.find(r => String(r.employeeId) === String(activeRemarksCopyEmpId)) || { name: remarksCopyData?.sourceName || 'Employee', remarks: remarksCopyData?.remarks }}
-                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(activeRemarksCopyEmpId))}
-                selectedEmps={selectedRemarksEmps}
-                setSelectedEmps={setSelectedRemarksEmps}
-                onApply={handleRemarksCopySubmit}
+                sourceRow={rows.find(r => String(r.employeeId) === String(mobileRemarksCopyEmpId)) || { name: mobileRemarksCopyData?.sourceName || 'Employee', remarks: mobileRemarksCopyData?.remarks }}
+                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(mobileRemarksCopyEmpId))}
+                selectedEmps={mobileSelectedRemarksEmps}
+                setSelectedEmps={setMobileSelectedRemarksEmps}
+                onApply={handleMobileRemarksCopySubmit}
                 onClose={() => {
-                  setShowRemarksCopyModal(false)
-                  setActiveRemarksCopyEmpId(null)
+                  setMobileRemarksCopyEmpId(null)
+                  setMobileRemarksCopyData(null)
+                  setMobileSelectedRemarksEmps([])
                 }}
               />
             )}
 
-            {showCopyModal && activeCopyEmpId && (
+            {mobileTimeCopyEmpId && (
               <MobileTimeCopyModal
-                sourceRow={rows.find(r => String(r.employeeId) === String(activeCopyEmpId)) || { name: copyData?.sourceName || 'Employee', inTime: copyData?.inTime, outTime: copyData?.outTime }}
-                copyData={copyData}
-                copyConfig={copyConfig}
-                setCopyConfig={setCopyConfig}
-                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(activeCopyEmpId))}
-                selectedEmps={selectedEmps}
-                setSelectedEmps={setSelectedEmps}
-                onApply={handleCopySubmit}
+                sourceRow={rows.find(r => String(r.employeeId) === String(mobileTimeCopyEmpId)) || { name: mobileTimeCopyData?.sourceName || 'Employee', inTime: mobileTimeCopyData?.inTime, outTime: mobileTimeCopyData?.outTime }}
+                copyData={mobileTimeCopyData}
+                copyConfig={mobileTimeCopyConfig}
+                setCopyConfig={setMobileTimeCopyConfig}
+                targetEmployees={copyTargetEmployees.filter(e => String(e.id) !== String(mobileTimeCopyEmpId))}
+                selectedEmps={mobileSelectedTimeEmps}
+                setSelectedEmps={setMobileSelectedTimeEmps}
+                onApply={handleMobileTimeCopySubmit}
                 onClose={() => {
-                  setShowCopyModal(false)
-                  setActiveCopyEmpId(null)
+                  setMobileTimeCopyEmpId(null)
+                  setMobileTimeCopyData(null)
+                  setMobileSelectedTimeEmps([])
                 }}
               />
             )}
@@ -3307,8 +3378,9 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             <div className="flex shrink-0 items-center gap-4">
               <div className="flex items-center bg-gray-50 rounded-lg p-1 pl-4 border border-gray-200">
                 <button 
-                  onClick={() => setSelectedDate(d => { const nd = new Date(d); nd.setDate(nd.getDate() - 1); return formatDateForInput(nd); })} 
+                  onClick={() => setSelectedDate(d => { const nd = parseISO(d); nd.setDate(nd.getDate() - 1); return formatDateForInput(nd); })} 
                   className="p-1.5 hover:bg-white hover:shadow-sm rounded-md text-gray-500 transition-all"
+                  aria-label="Previous day"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -3316,8 +3388,9 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                 <DatePicker
                   selected={parseISO(selectedDate)}
                   onChange={(date) => {
-                    if (date) setSelectedDate(formatDateForInput(date))
+                    if (date && !isFutureDate(date)) setSelectedDate(formatDateForInput(date))
                   }}
+                  maxDate={new Date()}
                   dateFormat="dd MMM yyyy"
                   popperClassName="z-[99999]"
                   popperProps={{ strategy: 'fixed', placement: 'bottom-start' }}
@@ -3330,8 +3403,10 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                 />
 
                 <button 
-                  onClick={() => setSelectedDate(d => { const nd = new Date(d); nd.setDate(nd.getDate() + 1); return formatDateForInput(nd); })} 
-                  className="p-1.5 hover:bg-white hover:shadow-sm rounded-md text-gray-500 transition-all"
+                  onClick={() => setSelectedDate(d => { const nd = parseISO(d); nd.setDate(nd.getDate() + 1); const nextStr = formatDateForInput(nd); return isFutureDate(nextStr) ? d : nextStr; })} 
+                  disabled={selectedDate >= todayDateStr}
+                  className="p-1.5 hover:bg-white hover:shadow-sm rounded-md text-gray-500 transition-all disabled:opacity-35 disabled:cursor-not-allowed"
+                  aria-label="Next day"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -3347,7 +3422,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                     </span>
                     <button
                       onClick={handleMarkAllHoliday}
-                      disabled={saving || !rows.length}
+                      disabled={saving || !rows.length || isSelectedFutureDate}
                       className="h-[15px] px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[9px] font-bold uppercase tracking-wider rounded border border-indigo-200 flex items-center gap-1 transition-all disabled:opacity-50"
                     >
                       {saving ? <Spinner size="w-2 h-2" color="border-t-indigo-600" /> : <Check size={10} />}
@@ -3363,7 +3438,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
               <div className="flex items-center gap-2 bg-[#361f1b] p-1 rounded-lg shadow-sm border border-[#4a2b26]">
                 <button 
                   onClick={() => setShowResetWarning(true)} 
-                  disabled={!rows.length || saving}
+                  disabled={!rows.length || saving || isSelectedFutureDate}
                   className="h-8 px-3 text-red-200 font-medium rounded-md text-[11px] hover:bg-red-900/30 transition-all flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed font-body" 
                 >
                   <Trash2 size={13} /> Reset All
@@ -3371,27 +3446,34 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                 <div className="w-[1px] h-4 bg-[#4a2b26]"></div>
                 <button 
                   onClick={handleAddRow} 
-                  className="h-8 px-3 text-gray-200 font-medium rounded-md text-[11px] hover:bg-white/10 transition-all flex items-center gap-1.5 font-body" 
+                  disabled={isSelectedFutureDate}
+                  className="h-8 px-3 text-gray-200 font-medium rounded-md text-[11px] hover:bg-white/10 transition-all flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed font-body" 
                 >
                   <Plus size={13} /> Add Row
                 </button>
               </div>
-              <button onClick={handleGenerate} className="h-9 px-4 bg-indigo-600 text-white font-medium rounded-lg text-xs shadow-sm hover:bg-indigo-700 transition-all font-body">Generate Active</button>
+              <button onClick={handleGenerate} disabled={isSelectedFutureDate} className="h-9 px-4 bg-indigo-600 text-white font-medium rounded-lg text-xs shadow-sm hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-body">Generate Active</button>
             </div>
           </div>
+
+          {isSelectedFutureDate && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800">
+              Attendance cannot be entered for future dates. Please select today or an earlier date.
+            </div>
+          )}
 
           {/* Main Table Card */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
             <div className="min-h-0 flex-1 overflow-auto isolate">
-              <table className="attendance-entry-table min-w-[900px] w-full border-separate border-spacing-0 text-left">
+              <table className="attendance-entry-table min-w-[960px] w-full border-separate border-spacing-0 text-left">
                 <thead className="relative z-30 isolate">
                   <tr className="h-10 border-b border-gray-200 bg-orange-50">
-                    <th className="w-[220px] border-b border-gray-200 bg-orange-50 px-2 text-left text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Employee Name</th>
-                    <th className="w-[95px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>In Time</th>
-                    <th className="w-[95px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Out Time</th>
-                    <th className="w-[50px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>OT</th>
-                    <th className="w-[180px] min-w-[160px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>{remarksLabel}</th>
-                    <th className="w-[110px] border-b border-gray-200 bg-orange-50 px-1 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>
+                    <th className="w-[190px] min-w-[180px] border-b border-gray-200 bg-orange-50 px-2 text-left text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Employee Name</th>
+                    <th className="w-[125px] min-w-[118px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>In Time</th>
+                    <th className="w-[125px] min-w-[118px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Out Time</th>
+                    <th className="w-[46px] border-b border-gray-200 bg-orange-50 px-1 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>OT</th>
+                    <th className="w-[260px] min-w-[230px] border-b border-gray-200 bg-orange-50 px-2 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>{remarksLabel}</th>
+                    <th className="w-[95px] border-b border-gray-200 bg-orange-50 px-1 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>
                       <button
                         type="button"
                         onClick={onConfigAllowance}
@@ -3403,8 +3485,8 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                         </span>
                       </button>
                     </th>
-                    <th className="w-[120px] border-b border-gray-200 bg-orange-50 px-0 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Status</th>
-                    <th className="w-[64px] border-b border-gray-200 bg-orange-50 px-1 text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}></th>
+                    <th className="w-[115px] border-b border-gray-200 bg-orange-50 px-0 text-center text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}>Status</th>
+                    <th className="w-[50px] border-b border-gray-200 bg-orange-50 px-1 text-xs font-semibold uppercase tracking-wider shadow-[0_2px_0_rgba(229,231,235,1)]" style={{ color: '#da7025' }}></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -3415,7 +3497,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                   ) : (
                     rows.map((row, idx) => (
                       <tr key={row.id || row.employeeId || `new-${idx}`} className={`group/row transition-colors hover:bg-gray-50 ${row.isAbsent ? 'bg-red-50/30' : ''} ${(row.status === 'Half-Day' || row.isHalfDay) ? 'bg-amber-50/20' : ''} ${row.status === 'Off Day' ? 'bg-blue-50/20' : ''} ${isLeaveProtected(row) ? 'bg-indigo-50/40' : ''} ${(row.shiftType === 'Night' || row.shiftType === 'DN') && row.outTime ? 'h-[56px]' : 'h-[40px]'}`}>
-                        <td className="px-4 min-w-[220px] align-middle">
+                        <td className="px-3 min-w-[180px] align-middle">
                           {row.employeeId ? (
                             <div className="flex items-center gap-2">
                               <span className="min-w-0 flex-1 truncate font-medium text-gray-800 text-sm" style={{ fontFamily: "'Inter', sans-serif" }}>{row.name}</span>
@@ -3453,7 +3535,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                             </select>
                           )}
                         </td>
-                        <td className="px-3 text-center align-middle">
+                        <td className="px-2 text-center align-middle">
                           <div className="flex items-center justify-center relative">
                             <TimeEditableCell
                               value={row.inTime}
@@ -3475,7 +3557,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                             )}
                           </div>
                         </td>
-                        <td className="px-3 text-center align-middle">
+                        <td className="px-2 text-center align-middle">
                           <div className="flex items-center justify-center relative flex-col">
                             <TimeEditableCell
                               value={row.outTime}
@@ -3515,7 +3597,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                             )}
                           </div>
                         </td>
-                        <td className="px-3 text-center align-middle font-medium text-gray-900 text-sm tabular-nums font-body">
+                        <td className="px-1.5 text-center align-middle font-medium text-gray-900 text-sm tabular-nums font-body">
                           {(() => {
                             if (!row.otHours || row.otHours === '00:00') return ''
                             const [h, m] = row.otHours.split(':').map(Number)
@@ -3523,7 +3605,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                             return totalMins >= 30 ? row.otHours : ''
                           })()}
                         </td>
-                        <td className="px-3 align-middle">
+                        <td className="px-2 py-1 align-middle">
                           <div className="relative min-w-0 flex items-center gap-1.5">
                             <div className="flex-1 min-w-0">
                               <RemarksDropdown
@@ -3789,7 +3871,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             </div>
             <div className="flex items-center gap-4 min-w-[280px]">
               <div className="text-xs text-gray-400 italic">
-                {hasGenerated ? 'Records ready to submit' : 'Click "Generate Active" to populate'}
+                {isSelectedFutureDate ? 'Future dates cannot be marked' : hasGenerated ? 'Records ready to submit' : 'Click "Generate Active" to populate'}
               </div>
               {rows.length > 0 && (
                 <div className="flex items-center gap-3">
@@ -3800,8 +3882,8 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                   )}
                   <button 
                     onClick={handleSubmit} 
-                    disabled={saving || rows.length === 0} 
-                    className="h-9 px-5 bg-emerald-600 text-white font-medium rounded-lg text-xs shadow-md hover:bg-emerald-700 transition-all disabled:opacity-50" 
+                    disabled={saving || rows.length === 0 || isSelectedFutureDate} 
+                    className="h-9 px-5 bg-emerald-600 text-white font-medium rounded-lg text-xs shadow-md hover:bg-emerald-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed" 
                     style={{ fontFamily: "'Inter', sans-serif" }}
                   >
                     {saving ? 'Processing...' : 'Submit Records'}

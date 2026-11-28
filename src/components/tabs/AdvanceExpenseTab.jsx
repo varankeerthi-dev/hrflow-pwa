@@ -7,11 +7,12 @@ import { useAuth } from '../../hooks/useAuth'
 import { useEmployees } from '../../hooks/useEmployees'
 import { db } from '../../lib/firebase'
 import { arrayUnion, collection, addDoc, query, getDocs, onSnapshot, serverTimestamp, orderBy, deleteDoc, doc, getDoc, updateDoc, where, setDoc } from 'firebase/firestore'
-import { Trash2, FileDown, Edit2, PieChart, AlertTriangle, Clock, CheckCircle2, ChevronLeft, ChevronRight, Calendar, Search, Filter, RefreshCw, X, History, RotateCcw, Banknote, Camera, Building2, User, Users, Repeat, Send, Plus, Copy, MoreVertical, Sparkles, ChevronDown, Check, HelpCircle, Utensils, Coffee, Car, Hotel, PenTool, Tag, Package, Calculator, Receipt, Shield, Info, Lightbulb, Layers, FilePlus, Folder, SlidersHorizontal, Wallet, HeartPulse, ArrowRight } from 'lucide-react'
+import { Trash2, FileDown, Edit2, PieChart, AlertTriangle, Clock, CheckCircle2, ChevronLeft, ChevronRight, Calendar, Search, Filter, RefreshCw, X, History, RotateCcw, Banknote, Camera, Building2, User, Users, Repeat, Send, Plus, Copy, MoreVertical, Sparkles, ChevronDown, Check, HelpCircle, Utensils, Coffee, Car, Hotel, PenTool, Tag, Package, Calculator, Receipt, Shield, Info, Lightbulb, Layers, FilePlus, Folder, SlidersHorizontal, Wallet, HeartPulse, ArrowRight, LayoutList, CalendarDays } from 'lucide-react'
 import Spinner from '../ui/Spinner'
 import { Loader } from '@/components/loader'
 import Dropdown from '../ui/Dropdown'
 import Modal from '../ui/Modal'
+import { Calendar as ShadcnCalendar, CalendarDayButton } from '../ui/calendar'
 import { SubTabsNav } from '../ui/SubTabsNav'
 import { FleetSecondaryTabs } from '../ui/FleetSecondaryTabs'
 import { formatINR } from '../../lib/salaryUtils'
@@ -59,6 +60,104 @@ import {
   calculateMedicalQuotaSummary,
   DEFAULT_MEDICAL_ELIGIBILITY
 } from '../../lib/medicalClaimsUtils'
+
+const CalendarStatsContext = React.createContext(null)
+
+function formatCompactCalendarAmount(amount) {
+  const num = Number(amount || 0)
+  if (!num) return ''
+  if (num >= 100000) {
+    const l = num / 100000
+    return `${l >= 10 ? Math.round(l) : Number(l.toFixed(1))}L`
+  }
+  if (num >= 10000) {
+    const k = num / 1000
+    return `${k >= 10 ? Math.round(k) : Number(k.toFixed(1))}k`
+  }
+  return String(Math.round(num))
+}
+
+function ExpenseCalendarDayButton({ day, modifiers, className, ...props }) {
+  const dailyStats = React.useContext(CalendarStatsContext)
+  const d = day?.date
+  const dateKey = d
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    : ''
+  const stat = dateKey && dailyStats ? dailyStats.get(dateKey) : null
+  const expTotal = stat?.expenseTotal || 0
+  const advTotal = stat?.advanceTotal || 0
+  const compactExp = formatCompactCalendarAmount(expTotal)
+  const isSelected = Boolean(modifiers?.selected)
+  const isToday = Boolean(modifiers?.today)
+  const isOutside = Boolean(modifiers?.outside)
+  const tooltipParts = []
+  if (isToday) tooltipParts.push('Today')
+  if (expTotal > 0) tooltipParts.push(`Expense: ${formatINR(expTotal)}`)
+  if (advTotal > 0) tooltipParts.push(`Advance: ${formatINR(advTotal)}`)
+  const titleText = d
+    ? `${format(d, 'dd MMM yyyy')}${tooltipParts.length ? ` — ${tooltipParts.join(' | ')}` : ' — No entries'}`
+    : undefined
+
+  return (
+    <CalendarDayButton
+      day={day}
+      modifiers={modifiers}
+      title={titleText}
+      aria-current={isToday ? 'date' : undefined}
+      className={`relative !aspect-auto h-12 min-h-[48px] min-w-[44px] w-full flex flex-col items-center justify-center gap-1 py-1 px-0.5 rounded-lg border transition-colors ${
+        isSelected
+          ? `border-blue-600 ${isToday ? 'ring-2 ring-blue-300 ring-inset' : ''}`
+          : expTotal > 0
+            ? `border-rose-200/80 bg-rose-50/40 hover:bg-rose-50 ${isToday ? 'ring-2 ring-blue-600 ring-inset' : ''}`
+            : advTotal > 0
+              ? `border-emerald-200/80 bg-emerald-50/35 hover:bg-emerald-50/70 ${isToday ? 'ring-2 ring-blue-600 ring-inset' : ''}`
+              : isToday
+                ? 'border-transparent bg-blue-50/40 hover:bg-blue-50 ring-2 ring-blue-600 ring-inset'
+                : 'border-transparent hover:bg-slate-50'
+      } ${className || ''}`}
+      {...props}
+    >
+      {isToday && (
+        <span
+          className={`absolute top-1 right-1 h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-blue-600'}`}
+          aria-hidden="true"
+        />
+      )}
+      <span
+        className={`text-xs font-semibold leading-tight ${
+          isSelected
+            ? 'text-white'
+            : isToday
+              ? 'text-blue-700 font-bold'
+              : isOutside
+                ? 'text-slate-500'
+                : 'text-slate-800'
+        }`}
+      >
+        {d?.getDate()}
+      </span>
+      {expTotal > 0 ? (
+        <span
+          className={`text-[10px] font-body tabular-nums font-bold leading-tight tracking-tight truncate max-w-full ${
+            isSelected ? 'text-white/95' : 'text-rose-700'
+          }`}
+        >
+          {compactExp}
+        </span>
+      ) : advTotal > 0 ? (
+        <span
+          className={`text-[10px] font-body tabular-nums font-semibold leading-tight truncate max-w-full ${
+            isSelected ? 'text-white/90' : 'text-emerald-700'
+          }`}
+        >
+          {formatCompactCalendarAmount(advTotal)}
+        </span>
+      ) : (
+        <span className="h-[12px]" aria-hidden="true" />
+      )}
+    </CalendarDayButton>
+  )
+}
 
 function approvalStatusTextClass(status, lane) {
   const s = (status || 'Pending').toLowerCase()
@@ -753,7 +852,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
   const isCategoryPayableToOthers = useCallback((categoryName) => {
     if (!categoryName) return false
     const clean = String(categoryName).replace(/\s*\[[^\]]*\]\s*$/, '').trim().toLowerCase()
-    if (clean.includes('given to others') || clean.includes('salary to others') || clean.includes('cash advance')) return true
+    if (clean.includes('given to others') || clean.includes('salary to others') || clean.includes('cash advance') || isSubcontractorCategory(clean)) return true
     const found = (expenseCategoriesList || []).find(c => {
       const name = (typeof c === 'string' ? c : c?.name || '').toLowerCase().trim()
       return name === clean
@@ -1058,6 +1157,11 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
   const [reportFilterProject, setReportFilterProject] = useState('')
   const [reportFilterMedical, setReportFilterMedical] = useState('All') // All | Medical | Deductible | Non-Deductible
   const [reportActiveTab, setReportActiveTab] = useState('register') // 'register' | 'medical'
+  const [reportViewMode, setReportViewMode] = useState('table') // 'table' | 'calendar'
+  const [calendarDisplayMonth, setCalendarDisplayMonth] = useState(() => new Date())
+  const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => new Date())
+  const [calendarPanelTab, setCalendarPanelTab] = useState('transactions') // 'transactions' | 'category' | 'employee'
+  const [calendarSideTypeFilter, setCalendarSideTypeFilter] = useState('All') // 'All' | 'Expense' | 'Advance'
   const [medicalQuotaSearch, setMedicalQuotaSearch] = useState('')
 
   const toggleReportFilterCategory = (cat) => {
@@ -1098,6 +1202,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
   const [toDateDropdownOpen, setToDateDropdownOpen] = useState(false)
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false)
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false)
+  const [exportDropdownOpen, setExportDropdownOpen] = useState(false)
   
   // Refs for dropdown containers
   const employeeDropdownRef = useRef(null)
@@ -1105,6 +1210,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
   const toDateDropdownRef = useRef(null)
   const categoryDropdownRef = useRef(null)
   const moreDropdownRef = useRef(null)
+  const exportDropdownRef = useRef(null)
   
   // Refs for date inputs to auto-open date picker
   const fromDateInputRef = useRef(null)
@@ -1123,6 +1229,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
     setToDateDropdownOpen(false)
     setCategoryDropdownOpen(false)
     setMoreDropdownOpen(false)
+    setExportDropdownOpen(false)
   }
   
   // Ref for current toDate value (for interval callback)
@@ -2652,11 +2759,14 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
           isOutsideEmployee && isOutsideFromDate && isOutsideToDate && isOutsideCategory && isOutsideMore) {
         closeAllDropdowns()
       }
+      if (exportDropdownOpen && exportDropdownRef.current && !exportDropdownRef.current.contains(event.target)) {
+        setExportDropdownOpen(false)
+      }
     }
     
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [employeeDropdownOpen, fromDateDropdownOpen, toDateDropdownOpen, categoryDropdownOpen, moreDropdownOpen])
+  }, [employeeDropdownOpen, fromDateDropdownOpen, toDateDropdownOpen, categoryDropdownOpen, moreDropdownOpen, exportDropdownOpen])
 
   // Auto-open date picker when dropdown opens
   useEffect(() => {
@@ -4614,6 +4724,330 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
       return (b.id || '').localeCompare(a.id || '')
     })
   }, [reportApplied, filteredEntries, entries, reportSelectedEmployees, employees])
+
+  const isCrossEmployeeTransferEntry = useCallback((entry) => {
+    if (!entry) return false
+    // Company bank / petty cash advances are company disbursements, not employee-to-employee transfers
+    if (entry.paymentSource === 'company_account' || entry.isCompanyAccountAdvance || entry.paidFromAccount) {
+      return false
+    }
+    if (getAccountingEntryType(entry) === 'Expense') {
+      return isTransferPairGtoExpense(entry, entries)
+    }
+    // Advance side of a cross-employee transfer pair
+    if (entry.isTransferredAdvance || entry.linkedExpenseId) return true
+    if (entry.id && entries.some((e) => e.linkedAdvanceId === entry.id)) return true
+
+    // Legacy paired advance: matched by a transfer-pair GTO expense on the same date & amount
+    const amt = effectiveAmount(entry)
+    return entries.some((e) => {
+      if (getAccountingEntryType(e) !== 'Expense') return false
+      if (!isTransferPairGtoExpense(e, entries)) return false
+      if (e.date !== entry.date) return false
+      if (Math.abs(effectiveAmount(e) - amt) >= 0.01) return false
+      if (e.employeeId === entry.employeeId) return false
+      if (e.paidTo && entry.employeeId && e.paidTo === entry.employeeId) return true
+      const bracket = String(e.category || '').match(/\[(.*?)\]/)
+      const targetName = String(
+        e.paidToName || e.paidToCustomName || e.transferredToName || (bracket ? bracket[1] : '')
+      ).toLowerCase().trim()
+      return Boolean(targetName && entry.employeeName && targetName === String(entry.employeeName).toLowerCase().trim())
+    })
+  }, [entries])
+
+  const reportRegisterTotals = useMemo(() => {
+    const isAllEmployeesView = reportSelectedEmployees.length === 0
+    let grossAdvance = 0
+    let transferAdvance = 0
+    let grossExpense = 0
+    let transferExpense = 0
+    reportUnifiedRows.forEach((entry) => {
+      const amt = effectiveAmount(entry)
+      const isTransfer = isCrossEmployeeTransferEntry(entry)
+      if (getAccountingEntryType(entry) === 'Advance') {
+        grossAdvance += amt
+        if (isTransfer) transferAdvance += amt
+      } else {
+        grossExpense += amt
+        if (isTransfer) transferExpense += amt
+      }
+    })
+    const netAdvance = grossAdvance - transferAdvance
+    const netExpense = grossExpense - transferExpense
+    const displayAdvance = isAllEmployeesView ? netAdvance : grossAdvance
+    const displayExpense = isAllEmployeesView ? netExpense : grossExpense
+    return {
+      isAllEmployeesView,
+      grossAdvance,
+      transferAdvance,
+      netAdvance,
+      grossExpense,
+      transferExpense,
+      netExpense,
+      displayAdvance,
+      displayExpense,
+      cashInHand: displayAdvance - displayExpense
+    }
+  }, [reportUnifiedRows, reportSelectedEmployees, isCrossEmployeeTransferEntry])
+
+  const reportDateGroups = useMemo(() => {
+    const groups = []
+    const groupMap = new Map()
+    reportUnifiedRows.forEach((entry) => {
+      const dateKey = String(entry.date || '').slice(0, 10) || 'Undated'
+      let group = groupMap.get(dateKey)
+      if (!group) {
+        let shortLabel = dateKey
+        let fullLabel = dateKey
+        if (dateKey !== 'Undated') {
+          try {
+            const parsed = parseISO(dateKey)
+            if (!isNaN(parsed.getTime())) {
+              shortLabel = format(parsed, 'dd MMM')
+              fullLabel = format(parsed, 'dd MMM yyyy')
+            }
+          } catch {
+            // keep raw dateKey fallback
+          }
+        }
+        group = {
+          dateKey,
+          shortLabel,
+          fullLabel,
+          advanceTotal: 0,
+          transferAdvanceTotal: 0,
+          netAdvanceTotal: 0,
+          expenseTotal: 0,
+          transferExpenseTotal: 0,
+          netExpenseTotal: 0,
+          items: []
+        }
+        groupMap.set(dateKey, group)
+        groups.push(group)
+      }
+      const amt = effectiveAmount(entry)
+      const isTransfer = isCrossEmployeeTransferEntry(entry)
+      if (getAccountingEntryType(entry) === 'Advance') {
+        group.advanceTotal += amt
+        if (isTransfer) group.transferAdvanceTotal += amt
+        else group.netAdvanceTotal += amt
+      } else {
+        group.expenseTotal += amt
+        if (isTransfer) group.transferExpenseTotal += amt
+        else group.netExpenseTotal += amt
+      }
+      group.items.push(entry)
+    })
+    return groups
+  }, [reportUnifiedRows, isCrossEmployeeTransferEntry])
+
+  const getRecipientRoute = useCallback((entry, details = null) => {
+    if (!entry) return null
+    const resolved = details || resolveReportEntryDetails(entry, employees, entries)
+    const rawCat = String(resolved?.displayCategory || entry.category || entry.type || '')
+    const cleanCat = rawCat.replace(/\s*\[[^\]]*\]\s*$/, '').trim()
+    const bracketMatch = String(entry.category || '').match(/\[(.*?)\]/)
+    const bracketName = bracketMatch ? bracketMatch[1].trim() : null
+    const empLookup = entry.paidTo ? employees.find(e => e.id === entry.paidTo)?.name : null
+
+    const recipientName =
+      resolved?.recipientName ||
+      entry.paidToName ||
+      entry.paidToCustomName ||
+      entry.subcontractorName ||
+      entry.transferredToName ||
+      empLookup ||
+      bracketName ||
+      null
+
+    if (!recipientName) return null
+
+    const fromName =
+      resolved?.displayEmployeeName ||
+      entry.givenByEmployeeName ||
+      entry.employeeName ||
+      '—'
+
+    const isPayableCat =
+      isGivenToOthersCategory(cleanCat) ||
+      isSubcontractorCategory(cleanCat) ||
+      isCategoryPayableToOthers(cleanCat)
+
+    const isDifferentRecipient =
+      String(recipientName).toLowerCase().trim() !== String(fromName).toLowerCase().trim()
+
+    if (!isPayableCat && !isDifferentRecipient) return null
+    return { fromName, toName: recipientName }
+  }, [employees, entries, isCategoryPayableToOthers])
+
+  const calendarMonthPrefix = useMemo(() => {
+    const d = calendarDisplayMonth instanceof Date && !isNaN(calendarDisplayMonth.getTime())
+      ? calendarDisplayMonth
+      : new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  }, [calendarDisplayMonth])
+
+  const calendarMonthEntries = useMemo(() => {
+    return entries.filter((e) => {
+      if (!e?.date || !e.date.startsWith(calendarMonthPrefix)) return false
+      const details = resolveReportEntryDetails(e, employees, entries)
+      const effectiveEmpId = details.effectiveEmployeeId || e.employeeId
+      const matchesEmployee = reportSelectedEmployees.length === 0 ||
+        reportSelectedEmployees.includes(effectiveEmpId)
+      const matchesCategory = matchesAnyCategory(e, reportFilterCategories, entries, employees)
+      const matchesRemarks = !reportFilterRemarks ||
+        (e.remarks && e.remarks.toLowerCase().includes(reportFilterRemarks.toLowerCase()))
+      const matchesTxn = !reportFilterTxn ||
+        (e.transactionNo && e.transactionNo.toLowerCase().includes(reportFilterTxn.toLowerCase()))
+      const matchesType = reportFilterType === 'All' || getAccountingEntryType(e) === reportFilterType
+      const matchesPayout = reportFilterPayout === 'All' || e.payoutMethod === reportFilterPayout
+      const matchesProject = !reportFilterProject ||
+        (e.project && e.project.toLowerCase().includes(reportFilterProject.toLowerCase()))
+      let matchesMedical = true
+      if (reportFilterMedical === 'Medical') {
+        matchesMedical = isMedicalClaim(e)
+      } else if (reportFilterMedical === 'Deductible') {
+        matchesMedical = isMedicalClaim(e) && isMedicalDeductible(e)
+      } else if (reportFilterMedical === 'Non-Deductible') {
+        matchesMedical = isMedicalClaim(e) && !isMedicalDeductible(e)
+      }
+      return matchesEmployee && matchesCategory && matchesRemarks && matchesTxn && matchesType && matchesPayout && matchesProject && matchesMedical
+    })
+  }, [entries, employees, calendarMonthPrefix, reportSelectedEmployees, reportFilterCategories, reportFilterRemarks, reportFilterTxn, reportFilterType, reportFilterPayout, reportFilterProject, reportFilterMedical])
+
+  const calendarDailyStats = useMemo(() => {
+    const byDate = new Map()
+    calendarMonthEntries.forEach((entry) => {
+      const key = entry.date
+      if (!key) return
+      if (!byDate.has(key)) {
+        byDate.set(key, {
+          expenseTotal: 0,
+          advanceTotal: 0,
+          expenseCount: 0,
+          advanceCount: 0,
+          entries: []
+        })
+      }
+      const bucket = byDate.get(key)
+      const amt = effectiveAmount(entry)
+      const isAdvance = getAccountingEntryType(entry) === 'Advance'
+      if (isAdvance) {
+        bucket.advanceTotal += amt
+        bucket.advanceCount += 1
+      } else {
+        bucket.expenseTotal += amt
+        bucket.expenseCount += 1
+      }
+      bucket.entries.push(entry)
+    })
+    return byDate
+  }, [calendarMonthEntries])
+
+  const calendarMonthSummary = useMemo(() => {
+    const isAllEmployeesView = reportSelectedEmployees.length === 0
+    let expenseTotal = 0
+    let transferExpenseTotal = 0
+    let advanceTotal = 0
+    let transferAdvanceTotal = 0
+    let expenseDays = 0
+    calendarDailyStats.forEach((stat) => {
+      let dayNetExpense = 0
+      stat.entries.forEach((entry) => {
+        const amt = effectiveAmount(entry)
+        const isTransfer = isCrossEmployeeTransferEntry(entry)
+        if (getAccountingEntryType(entry) === 'Advance') {
+          if (isTransfer) transferAdvanceTotal += amt
+          if (!isAllEmployeesView || !isTransfer) advanceTotal += amt
+        } else {
+          if (isTransfer) transferExpenseTotal += amt
+          if (!isAllEmployeesView || !isTransfer) {
+            expenseTotal += amt
+            dayNetExpense += amt
+          }
+        }
+      })
+      if (dayNetExpense > 0) expenseDays += 1
+    })
+    return {
+      isAllEmployeesView,
+      expenseTotal,
+      transferExpenseTotal,
+      advanceTotal,
+      transferAdvanceTotal,
+      expenseDays,
+      totalRecords: calendarMonthEntries.length
+    }
+  }, [calendarDailyStats, calendarMonthEntries.length, reportSelectedEmployees, isCrossEmployeeTransferEntry])
+
+  const selectedCalendarDateKey = useMemo(() => {
+    const d = calendarSelectedDate instanceof Date && !isNaN(calendarSelectedDate.getTime())
+      ? calendarSelectedDate
+      : new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }, [calendarSelectedDate])
+
+  const selectedDayBreakdown = useMemo(() => {
+    const dayStat = calendarDailyStats.get(selectedCalendarDateKey)
+    const rawDayEntries = dayStat?.entries || []
+    const visibleDayEntries = rawDayEntries.filter((entry) => {
+      if (calendarSideTypeFilter === 'All') return true
+      return getAccountingEntryType(entry) === calendarSideTypeFilter
+    })
+
+    const categoryMap = new Map()
+    const employeeMap = new Map()
+
+    visibleDayEntries.forEach((entry) => {
+      const details = resolveReportEntryDetails(entry, employees, entries)
+      const isAdvance = getAccountingEntryType(entry) === 'Advance'
+      const amt = effectiveAmount(entry)
+      const catName = details.displayCategory || entry.category || entry.type || 'Uncategorized'
+      const empId = details.effectiveEmployeeId || entry.employeeId || 'unassigned'
+      const empName = details.displayEmployeeName || entry.employeeName || 'General / Unassigned'
+      const route = !isAdvance ? getRecipientRoute(entry, details) : null
+
+      if (!categoryMap.has(catName)) {
+        categoryMap.set(catName, { name: catName, expenseTotal: 0, advanceTotal: 0, total: 0, count: 0, items: [] })
+      }
+      const catRow = categoryMap.get(catName)
+      if (isAdvance) catRow.advanceTotal += amt
+      else catRow.expenseTotal += amt
+      catRow.total += amt
+      catRow.count += 1
+      catRow.items.push({ entry, details, isAdvance, amt, empName, catName, route })
+
+      if (!employeeMap.has(empId)) {
+        employeeMap.set(empId, { id: empId, name: empName, expenseTotal: 0, advanceTotal: 0, total: 0, count: 0, categories: new Set(), items: [] })
+      }
+      const empRow = employeeMap.get(empId)
+      if (isAdvance) empRow.advanceTotal += amt
+      else empRow.expenseTotal += amt
+      empRow.total += amt
+      empRow.count += 1
+      empRow.categories.add(catName)
+      empRow.items.push({ entry, details, isAdvance, amt, empName, catName, route })
+    })
+
+    const byCategory = Array.from(categoryMap.values()).sort((a, b) => b.total - a.total)
+    const byEmployee = Array.from(employeeMap.values())
+      .map((e) => ({ ...e, categories: Array.from(e.categories) }))
+      .sort((a, b) => b.total - a.total)
+    const filteredTotal = visibleDayEntries.reduce((sum, entry) => sum + effectiveAmount(entry), 0)
+
+    return {
+      expenseTotal: dayStat?.expenseTotal || 0,
+      advanceTotal: dayStat?.advanceTotal || 0,
+      expenseCount: dayStat?.expenseCount || 0,
+      advanceCount: dayStat?.advanceCount || 0,
+      allCount: rawDayEntries.length,
+      filteredTotal,
+      entries: visibleDayEntries,
+      byCategory,
+      byEmployee
+    }
+  }, [calendarDailyStats, selectedCalendarDateKey, calendarSideTypeFilter, employees, entries, getRecipientRoute])
+
   const visibleReportEntries = reportUnifiedRows
   const selectableReportEntries = visibleReportEntries.filter((entry) => !entry.isTransferredAdvance)
   const selectedVisibleReportCount = selectableReportEntries.filter((entry) => reportSelectedEntryIds.includes(entry.id)).length
@@ -8701,38 +9135,83 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                 )
               })()}
 
-              {/* Recently Deleted Button */}
-              <button 
-                onClick={() => setShowDeletedModal(true)}
-                className="h-[45px] px-3 bg-slate-50 text-slate-500 border border-slate-200 rounded-lg text-[9px] font-medium hover:bg-slate-100 hover:text-slate-600 transition-all flex items-center gap-1.5 ml-auto shrink-0"
-              >
-                <History size={12} /> Recently Deleted
-              </button>
+              <div className="ml-auto flex items-center gap-2 shrink-0">
+                {/* Recently Deleted — subdued secondary action */}
+                <button
+                  type="button"
+                  onClick={() => setShowDeletedModal(true)}
+                  title="View recently deleted transactions"
+                  className="h-9 px-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0"
+                >
+                  <History size={14} className="text-slate-500" />
+                  <span>Recently Deleted</span>
+                </button>
 
-              {/* Export actions — bordered icons only, lift on hover */}
-              <button 
-                onClick={handleScreenshot}
-                className="h-[45px] w-[45px] flex items-center justify-center bg-white text-blue-600 border border-blue-200 rounded hover:bg-blue-50 hover:shadow-md hover:-translate-y-0.5 transition-all shrink-0"
-                title="Take Screenshot"
-              >
-                <Camera size={16} />
-              </button>
-              <button 
-                onClick={exportPDF}
-                disabled={filteredEntries.length === 0}
-                className="h-[45px] w-[45px] flex items-center justify-center bg-white text-emerald-600 border border-emerald-200 rounded hover:bg-emerald-50 hover:shadow-md hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                title="Export to PDF"
-              >
-                <FileDown size={16} />
-              </button>
-              <button 
-                onClick={exportCSV}
-                disabled={filteredEntries.length === 0}
-                className="h-[45px] w-[45px] flex items-center justify-center bg-white text-orange-500 border border-orange-200 rounded hover:bg-orange-50 hover:shadow-md hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                title="Export to CSV"
-              >
-                <FileDown size={16} />
-              </button>
+                {/* Grouped Export Menu */}
+                <div className="relative shrink-0" ref={exportDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setExportDropdownOpen((prev) => !prev)}
+                    title="Export report (Screenshot, PDF, or CSV)"
+                    aria-expanded={exportDropdownOpen}
+                    aria-haspopup="menu"
+                    className="h-[45px] px-3.5 bg-white text-slate-800 border border-slate-200 rounded-lg text-xs font-semibold font-heading hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all flex items-center gap-2 shrink-0"
+                  >
+                    <FileDown size={15} className="text-blue-600" />
+                    <span>Export</span>
+                    <ChevronDown size={14} className={`text-slate-600 transition-transform ${exportDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {exportDropdownOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl z-50"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Capture report view as PNG image"
+                        onClick={() => {
+                          setExportDropdownOpen(false)
+                          handleScreenshot()
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 transition-colors"
+                      >
+                        <Camera size={15} className="text-blue-600 shrink-0" />
+                        <span>Take Screenshot (PNG)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Download filtered report as PDF"
+                        disabled={filteredEntries.length === 0}
+                        onClick={() => {
+                          setExportDropdownOpen(false)
+                          exportPDF()
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <FileDown size={15} className="text-emerald-600 shrink-0" />
+                        <span>Export as PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Download filtered report as CSV spreadsheet"
+                        disabled={filteredEntries.length === 0}
+                        onClick={() => {
+                          setExportDropdownOpen(false)
+                          exportCSV()
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <FileDown size={15} className="text-orange-600 shrink-0" />
+                        <span>Export as CSV</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
           
@@ -8743,94 +9222,172 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
             </div>
           )}
           
-          {/* SubTabs for Reports view: Register vs Medical Claims & Quotas */}
-          <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
-            <button
-              type="button"
-              onClick={() => setReportActiveTab('register')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all font-heading ${
-                reportActiveTab === 'register'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <FileDown size={14} className={reportActiveTab === 'register' ? 'text-white' : 'text-slate-400'} />
-              Advance & Expense Register
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                reportActiveTab === 'register' ? 'bg-blue-700/60 text-white' : 'bg-slate-100 text-slate-600'
-              }`}>
-                {reportUnifiedRows.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportActiveTab('medical')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all font-heading ${
-                reportActiveTab === 'medical'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <HeartPulse size={14} className={reportActiveTab === 'medical' ? 'text-white' : 'text-rose-500'} />
-              Medical Claims & Quotas
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                reportActiveTab === 'medical' ? 'bg-blue-700/60 text-white' : 'bg-rose-50 text-rose-700'
-              }`}>
-                {medicalAuditRows.length}
-              </span>
-            </button>
+          {/* SubTabs for Reports view: Register vs Medical Claims & Quotas + Table / Calendar toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-slate-200 pb-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReportActiveTab('register')}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all font-heading ${
+                  reportActiveTab === 'register'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <FileDown size={14} className={reportActiveTab === 'register' ? 'text-white' : 'text-slate-400'} />
+                Advance & Expense Register
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-body tabular-nums ${
+                  reportActiveTab === 'register' ? 'bg-blue-700/60 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {reportUnifiedRows.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportActiveTab('medical')}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all font-heading ${
+                  reportActiveTab === 'medical'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <HeartPulse size={14} className={reportActiveTab === 'medical' ? 'text-white' : 'text-rose-500'} />
+                Medical Claims & Quotas
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-body tabular-nums ${
+                  reportActiveTab === 'medical' ? 'bg-blue-700/60 text-white' : 'bg-rose-50 text-rose-700'
+                }`}>
+                  {medicalAuditRows.length}
+                </span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setReportActiveTab('register')
+                  setReportViewMode('table')
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all font-heading ${
+                  reportActiveTab === 'register' && reportViewMode === 'table'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <LayoutList size={13} />
+                Table View
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const anchorStr = reportToDate || reportFromDate || today
+                  const parsed = anchorStr ? parseISO(anchorStr) : new Date()
+                  const validDate = !isNaN(parsed.getTime()) ? parsed : new Date()
+                  setCalendarDisplayMonth(new Date(validDate.getFullYear(), validDate.getMonth(), 1))
+                  setCalendarSelectedDate(validDate)
+                  setReportActiveTab('register')
+                  setReportViewMode('calendar')
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all font-heading ${
+                  reportActiveTab === 'register' && reportViewMode === 'calendar'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <CalendarDays size={13} />
+                Calendar View
+              </button>
+            </div>
           </div>
 
           {/* Reports Container for Screenshot */}
           <div ref={reportsContainerRef} className="space-y-4 font-['Inter',sans-serif] w-full max-w-full">
-            {reportActiveTab === 'register' && (
-            <div className="w-full max-w-4xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2 gap-4 w-full">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-800">Advance & Expense Register</h3>
-                  {reportApplied && (
-                    <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
-                      Filtered
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3 flex-wrap justify-end">
-                  {reportApplied && (
-                    <>
-                      <div className="bg-amber-50/70 border border-amber-200/70 rounded-lg px-2.5 py-[3px] flex flex-col justify-center">
-                        <span className="text-[9px] font-medium text-slate-600">Advance</span>
-                        <span className="text-[11px] font-semibold text-emerald-600">
-                          ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(advForReport.reduce((sum, a) => sum + effectiveAmount(a), 0))}
-                        </span>
-                      </div>
-                      <div className="bg-blue-50/70 border border-blue-200/70 rounded-lg px-2.5 py-[3px] flex flex-col justify-center">
-                        <span className="text-[9px] font-medium text-slate-600">Expense</span>
-                        <span className="text-[11px] font-semibold text-rose-600">
-                          ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(expForReport.reduce((sum, e) => sum + effectiveAmount(e), 0))}
-                        </span>
-                      </div>
-                      <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-[3px] flex flex-col justify-center">
-                        <span className="text-[9px] font-medium text-slate-600">Cash in hand</span>
-                        <span className="text-[11px] font-semibold text-amber-600">
-                          ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-                            advForReport.reduce((sum, a) => sum + effectiveAmount(a), 0) -
-                            expForReport.reduce((sum, e) => sum + effectiveAmount(e), 0)
-                          )}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                    {reportUnifiedRows.length} Records
-                  </span>
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left border-t border-slate-200">
-                  <thead>
-                    <tr className="border-b border-slate-300 bg-slate-100/90 h-7 select-none">
+            {reportActiveTab === 'register' && reportViewMode === 'table' && (
+            <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+              <div className="overflow-auto max-h-[66vh] min-h-[280px]">
+                <table className="w-full border-collapse text-left">
+                  <thead className="sticky top-0 z-20 bg-white shadow-[0_1px_0_0_#cbd5e1]">
+                    {/* Pinned Summary Row — Advance & Expense aligned straight above their columns */}
+                    {(() => {
+                      const summaryLeadSpan = canSelectAll
+                        ? (reportSelectedEmployees.length > 0 ? 2 : 3)
+                        : (reportSelectedEmployees.length > 0 ? 1 : 2)
+                      const {
+                        isAllEmployeesView,
+                        displayAdvance,
+                        displayExpense,
+                        cashInHand,
+                        transferAdvance,
+                        transferExpense
+                      } = reportRegisterTotals
+
+                      return (
+                        <tr className="bg-white border-b border-slate-200">
+                          <th colSpan={summaryLeadSpan} className="px-3.5 py-2.5 text-left align-middle">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 font-heading">
+                                Advance & Expense Register
+                              </h3>
+                              {reportApplied && (
+                                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                  Filtered
+                                </span>
+                              )}
+                            </div>
+                          </th>
+                          <th className="px-2 py-2 text-left align-middle font-normal whitespace-nowrap">
+                            {reportApplied && (
+                              <div className="bg-amber-50/70 border border-amber-200/80 rounded-lg px-2.5 py-1 inline-flex flex-col justify-center">
+                                <span className="text-[10px] font-semibold text-slate-700 leading-tight">Advance</span>
+                                <span className="text-xs font-bold font-body tabular-nums text-emerald-700 leading-tight mt-0.5">
+                                  ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(displayAdvance)}
+                                </span>
+                                {isAllEmployeesView && transferAdvance > 0 && (
+                                  <span className="text-[9.5px] font-body tabular-nums text-slate-500 leading-tight mt-0.5">
+                                    excl. transfers: ₹{new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(transferAdvance)}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </th>
+                          <th className="px-2 py-2 text-left align-middle font-normal whitespace-nowrap">
+                            {reportApplied && (
+                              <div className="bg-blue-50/70 border border-blue-200/80 rounded-lg px-2.5 py-1 inline-flex flex-col justify-center">
+                                <span className="text-[10px] font-semibold text-slate-700 leading-tight">Expense</span>
+                                <span className="text-xs font-bold font-body tabular-nums text-rose-700 leading-tight mt-0.5">
+                                  ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(displayExpense)}
+                                </span>
+                                {isAllEmployeesView && transferExpense > 0 && (
+                                  <span className="text-[9.5px] font-body tabular-nums text-slate-500 leading-tight mt-0.5">
+                                    excl. transfers: ₹{new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(transferExpense)}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </th>
+                          <th colSpan={2} className="px-2 py-2 text-left align-middle font-normal whitespace-nowrap">
+                            <div className="flex items-center justify-between gap-3">
+                              {reportApplied ? (
+                                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-2.5 py-1 inline-flex flex-col justify-center">
+                                  <span className="text-[10px] font-semibold text-slate-700 leading-tight">Cash in hand</span>
+                                  <span className="text-xs font-bold font-body tabular-nums text-amber-700 leading-tight mt-0.5">
+                                    ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cashInHand)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span />
+                              )}
+                              <span className="inline-block rounded bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold font-body tabular-nums text-slate-700">
+                                {reportUnifiedRows.length} {reportUnifiedRows.length === 1 ? 'Record' : 'Records'}
+                              </span>
+                            </div>
+                          </th>
+                        </tr>
+                      )
+                    })()}
+                    <tr className="h-8 select-none bg-slate-100">
                       {canSelectAll && (
-                        <th className="w-8 border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
+                        <th className="w-8 border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
                           <input
                             type="checkbox"
                             checked={selectableReportEntries.length > 0 && selectableReportEntries.every((entry) => reportSelectedEntryIds.includes(entry.id))}
@@ -8840,28 +9397,64 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                           />
                         </th>
                       )}
-                      <th className="w-[85px] border-r border-slate-200 px-2 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Date</th>
                       {reportSelectedEmployees.length === 0 && (
-                        <th className="w-[130px] max-w-[130px] border-r border-slate-200 px-2.5 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Employee</th>
+                        <th className="w-[130px] max-w-[130px] border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Employee</th>
                       )}
-                      <th className="min-w-[140px] max-w-[170px] border-r border-slate-200 px-2.5 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-slate-700">Category</th>
-                      <th className="w-[90px] border-r border-slate-200 px-2.5 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-emerald-700 whitespace-nowrap">Advance</th>
-                      <th className="w-[105px] border-r border-slate-200 px-2.5 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-rose-700 whitespace-nowrap">Expense</th>
-                      <th className="w-[130px] max-w-[160px] border-r border-slate-200 px-2 py-1 text-left text-[10px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Remarks</th>
-                      <th className="w-[85px] border-r border-slate-200 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Actions</th>
+                      <th className="min-w-[165px] max-w-[230px] border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-tight text-slate-700">Category</th>
+                      <th className="min-w-[118px] border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-tight text-emerald-700 whitespace-nowrap">Advance</th>
+                      <th className="min-w-[122px] border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-tight text-rose-700 whitespace-nowrap">Expense</th>
+                      <th className="min-w-[220px] border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Remarks</th>
+                      <th className="w-[85px] px-2 py-1.5 text-center text-[11px] font-bold uppercase tracking-tight text-slate-700 whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {reportUnifiedRows.length === 0 ? (
+                    {reportDateGroups.length === 0 ? (
                       <tr>
-                        <td colSpan={canSelectAll ? (reportSelectedEmployees.length > 0 ? 7 : 8) : (reportSelectedEmployees.length > 0 ? 6 : 7)} className="py-6 text-center text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                        <td colSpan={canSelectAll ? (reportSelectedEmployees.length > 0 ? 6 : 7) : (reportSelectedEmployees.length > 0 ? 5 : 6)} className="py-8 text-center text-xs font-medium text-slate-600 whitespace-nowrap">
                           No records found for this criteria
                         </td>
                       </tr>
                     ) : (
-                      reportUnifiedRows.map((entry) => {
+                      reportDateGroups.map((group) => {
+                        const leadColSpan = canSelectAll
+                          ? (reportSelectedEmployees.length > 0 ? 2 : 3)
+                          : (reportSelectedEmployees.length > 0 ? 1 : 2)
+                        const isAllEmployeesView = reportSelectedEmployees.length === 0
+                        const groupAdvDisplay = isAllEmployeesView ? group.netAdvanceTotal : group.advanceTotal
+                        const groupExpDisplay = isAllEmployeesView ? group.netExpenseTotal : group.expenseTotal
+
+                        return (
+                          <React.Fragment key={group.dateKey}>
+                            {/* Quiet date-group divider row */}
+                            <tr className="bg-slate-50 border-y border-slate-200/80 text-[11px] text-slate-500">
+                              <td colSpan={leadColSpan} className="border-r border-slate-200/70 px-2.5 py-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-red-600 font-heading">
+                                    {group.fullLabel}
+                                  </span>
+                                  <span className="text-slate-400" aria-hidden="true">·</span>
+                                  <span className="font-body tabular-nums text-slate-500">
+                                    {group.items.length} {group.items.length === 1 ? 'record' : 'records'}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="border-r border-slate-200/70 px-2.5 py-1 font-normal font-body tabular-nums text-slate-500 whitespace-nowrap">
+                                {groupAdvDisplay > 0
+                                  ? new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(groupAdvDisplay)
+                                  : '—'}
+                              </td>
+                              <td className="border-r border-slate-200/70 px-2.5 py-1 font-normal font-body tabular-nums text-slate-500 whitespace-nowrap">
+                                {groupExpDisplay > 0
+                                  ? new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(groupExpDisplay)
+                                  : '—'}
+                              </td>
+                              <td className="px-2.5 py-1" colSpan={2} />
+                            </tr>
+
+                            {group.items.map((entry) => {
                         const isAdvance = getAccountingEntryType(entry) === 'Advance'
                         const reportDetails = resolveReportEntryDetails(entry, employees, entries)
+                        const isTransferRow = isCrossEmployeeTransferEntry(entry, reportDetails)
                         const displayEmployeeName = reportDetails.displayEmployeeName || entry.employeeName || '—'
                         const displayGivenBy = reportDetails.displayGivenBy || entry.givenByEmployeeName || null
                         const displayCategory = reportDetails.displayCategory || entry.category || entry.type || '—'
@@ -8873,7 +9466,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                             key={entry.id}
                             className={`border-b border-slate-200 text-slate-700 transition-colors h-7 group ${
                               isAdvance ? 'hover:bg-emerald-50/30' : 'hover:bg-rose-50/30'
-                            } odd:bg-white even:bg-slate-50/40`}
+                            } bg-white`}
                           >
                             {canSelectAll && (
                               <td className="border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
@@ -8890,9 +9483,6 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                                 )}
                               </td>
                             )}
-                            <td className="border-r border-slate-200 px-2 py-1 text-[10px] text-slate-600 whitespace-nowrap">
-                              {formatReportDate(entry.date)}
-                            </td>
                             {reportSelectedEmployees.length === 0 && (
                               <td className="border-r border-slate-200 px-2.5 py-1 text-[10px] font-medium text-slate-800 w-[130px] max-w-[130px] truncate" title={displayEmployeeName}>
                                 {displayEmployeeName}
@@ -8901,6 +9491,11 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                             <td className="border-r border-slate-200 px-2.5 py-1 text-[10px] text-slate-600 max-w-[170px] align-top" title={`${displayCategory}${displayGivenBy ? ` (Given by ${displayGivenBy})` : ''}`}>
                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                 <span className="font-semibold text-slate-800 break-words">{displayCategory}</span>
+                                {isTransferRow && (
+                                  <span className="inline-flex items-center rounded bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[9.5px] font-semibold text-slate-600">
+                                    Transfer
+                                  </span>
+                                )}
                                 {isAdvance ? (
                                   <>
                                     {displayGivenBy && (
@@ -8911,13 +9506,15 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                                   </>
                                 ) : (
                                   <>
-                                    {(entry.paidToName || entry.paidToCustomName) &&
-                                      ((entry.category && entry.category.toLowerCase().includes('given to others')) ||
-                                        (entry.paidToName || entry.paidToCustomName) !== entry.employeeName) && (
+                                    {(() => {
+                                      const route = getRecipientRoute(entry, reportDetails)
+                                      if (!route) return null
+                                      return (
                                         <span className="text-[10px] text-blue-700 font-medium break-words">
-                                          ({entry.employeeName} &rarr; {entry.paidToName || entry.paidToCustomName})
+                                          ({route.fromName} &rarr; {route.toName})
                                         </span>
-                                      )}
+                                      )
+                                    })()}
                                     {entry.siteName && (
                                       <span className="text-[10px] text-emerald-700 font-medium break-words">
                                         [Site: {entry.siteName}]
@@ -8984,10 +9581,10 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                                 <span className="text-slate-300 font-normal">—</span>
                               )}
                             </td>
-                            <td className="border-r border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-700 max-w-[160px] truncate align-top" title={displayRemarks}>
+                            <td className="border-r border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 min-w-[200px] max-w-[340px] whitespace-normal break-words leading-snug align-top" title={displayRemarks !== '—' ? displayRemarks : undefined}>
                               {displayRemarks}
                             </td>
-                            <td className="border-r border-slate-200 px-1.5 py-1 text-center whitespace-nowrap">
+                            <td className="px-1.5 py-1 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
                                 {isAdvance && entry.recoveryType !== 'loan' && (
                                   <>
@@ -9052,34 +9649,474 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                             </td>
                           </tr>
                         )
+                      })}
+                          </React.Fragment>
+                        )
                       })
                     )}
                   </tbody>
                   {reportUnifiedRows.length > 0 && (
-                    <tfoot className="border-t-2 border-slate-300 bg-slate-100/90 font-bold text-[10px]">
-                      <tr className="h-7">
+                    <tfoot className="sticky bottom-0 z-20 border-t-2 border-slate-300 bg-slate-100 font-bold text-xs shadow-[0_-1px_0_0_#cbd5e1]">
+                      <tr className="h-8">
                         {canSelectAll && <td className="border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap"></td>}
-                        <td className="border-r border-slate-200 px-2.5 py-1 text-[10px] font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap" colSpan={reportSelectedEmployees.length > 0 ? 2 : 3}>
+                        <td className="border-r border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 uppercase tracking-wider whitespace-nowrap" colSpan={reportSelectedEmployees.length > 0 ? 1 : 2}>
                           Total ({reportUnifiedRows.length} {reportUnifiedRows.length === 1 ? 'record' : 'records'})
                         </td>
-                        <td className="border-r border-slate-200 px-2.5 py-1 text-left text-[10px] tabular-nums font-bold text-emerald-700 whitespace-nowrap">
-                          ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-                            reportUnifiedRows.filter(r => getAccountingEntryType(r) === 'Advance').reduce((sum, r) => sum + effectiveAmount(r), 0)
+                        <td className="border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-body tabular-nums font-bold text-emerald-700 whitespace-nowrap">
+                          <div>
+                            ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(reportRegisterTotals.displayAdvance)}
+                          </div>
+                          {reportRegisterTotals.isAllEmployeesView && reportRegisterTotals.transferAdvance > 0 && (
+                            <div className="text-[9.5px] font-normal text-slate-500 leading-tight mt-0.5">
+                              excl. transfers: ₹{new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(reportRegisterTotals.transferAdvance)}
+                            </div>
                           )}
                         </td>
-                        <td className="border-r border-slate-200 px-2.5 py-1 text-left text-[10px] tabular-nums font-bold text-rose-700 whitespace-nowrap">
-                          ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-                            reportUnifiedRows.filter(r => getAccountingEntryType(r) === 'Expense').reduce((sum, r) => sum + effectiveAmount(r), 0)
+                        <td className="border-r border-slate-200 px-2.5 py-1.5 text-left text-[11px] font-body tabular-nums font-bold text-rose-700 whitespace-nowrap">
+                          <div>
+                            ₹{new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(reportRegisterTotals.displayExpense)}
+                          </div>
+                          {reportRegisterTotals.isAllEmployeesView && reportRegisterTotals.transferExpense > 0 && (
+                            <div className="text-[9.5px] font-normal text-slate-500 leading-tight mt-0.5">
+                              excl. transfers: ₹{new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(reportRegisterTotals.transferExpense)}
+                            </div>
                           )}
                         </td>
-                        <td className="border-r border-slate-200 px-2.5 py-1 whitespace-nowrap"></td>
-                        <td className="border-r border-slate-200 px-1.5 py-1 text-center whitespace-nowrap"></td>
+                        <td className="border-r border-slate-200 px-2.5 py-1.5 whitespace-nowrap"></td>
+                        <td className="px-1.5 py-1.5 text-center whitespace-nowrap"></td>
                       </tr>
                     </tfoot>
                   )}
                 </table>
               </div>
             </div>
+            )}
+
+            {reportActiveTab === 'register' && reportViewMode === 'calendar' && (
+              <div className="flex flex-col lg:flex-row gap-4 items-start w-full">
+                {/* Left Column: Compact Shadcn Monthly Calendar */}
+                <div className="w-full lg:w-[368px] shrink-0 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-slate-100">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 font-heading">
+                        {format(calendarDisplayMonth, 'MMMM yyyy')}
+                      </h3>
+                      <p className="text-xs text-slate-600 font-body">
+                        {calendarMonthSummary.expenseDays} expense {calendarMonthSummary.expenseDays === 1 ? 'day' : 'days'} • {calendarMonthSummary.totalRecords} records
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Monthly Expense</span>
+                      <span className="text-sm font-bold font-body tabular-nums text-rose-700">
+                        {formatINR(calendarMonthSummary.expenseTotal)}
+                      </span>
+                      {calendarMonthSummary.isAllEmployeesView && calendarMonthSummary.transferExpenseTotal > 0 && (
+                        <span className="block text-[10px] font-body tabular-nums text-slate-500">
+                          excl. transfers: {formatINR(calendarMonthSummary.transferExpenseTotal)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <CalendarStatsContext.Provider value={calendarDailyStats}>
+                    <div className="flex justify-center">
+                      <ShadcnCalendar
+                        mode="single"
+                        selected={calendarSelectedDate}
+                        onSelect={(date) => {
+                          if (date) {
+                            setCalendarSelectedDate(date)
+                            if (
+                              date.getMonth() !== calendarDisplayMonth.getMonth() ||
+                              date.getFullYear() !== calendarDisplayMonth.getFullYear()
+                            ) {
+                              setCalendarDisplayMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+                            }
+                          }
+                        }}
+                        month={calendarDisplayMonth}
+                        onMonthChange={(m) => {
+                          if (m) setCalendarDisplayMonth(m)
+                        }}
+                        captionLayout="dropdown"
+                        startMonth={new Date(2022, 0)}
+                        endMonth={new Date(2032, 11)}
+                        components={{ DayButton: ExpenseCalendarDayButton }}
+                        className="p-0 w-full [--cell-size:2.65rem]"
+                      />
+                    </div>
+                  </CalendarStatsContext.Provider>
+
+                  <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs font-medium text-slate-700">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
+                        <span>Expense</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                        <span>Advance</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full ring-2 ring-blue-600 bg-white" />
+                        <span>Today</span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const now = new Date()
+                        setCalendarDisplayMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+                        setCalendarSelectedDate(now)
+                      }}
+                      className="font-semibold text-blue-700 hover:text-blue-800"
+                    >
+                      Today
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column: Selected Date Breakdown Side Panel */}
+                <div className="flex-1 min-w-0 w-full rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                  {/* Side Panel Selected Date + Controls */}
+                  <div className="px-4 pt-3 pb-2 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900 font-heading">
+                      {format(calendarSelectedDate, 'EEE, dd MMM yyyy')}
+                    </h3>
+                  </div>
+
+                  {/* Side Panel Controls: Breakdown Mode & Entry Type */}
+                  <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+                      {[
+                        { id: 'transactions', label: 'Break-ups', icon: LayoutList },
+                        { id: 'category', label: 'Category-wise', icon: Tag },
+                        { id: 'employee', label: 'Employee-wise', icon: Users }
+                      ].map((tab) => {
+                        const Icon = tab.icon
+                        const active = calendarPanelTab === tab.id
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setCalendarPanelTab(tab.id)}
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-all font-heading ${
+                              active
+                                ? 'bg-blue-600 text-white shadow-2xs'
+                                : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                          >
+                            <Icon size={13} />
+                            {tab.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+                      {[
+                        { id: 'All', label: 'All' },
+                        { id: 'Expense', label: 'Expenses' },
+                        { id: 'Advance', label: 'Advances' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setCalendarSideTypeFilter(opt.id)}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                            calendarSideTypeFilter === opt.id
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Side Panel Content */}
+                  <div className="p-4 space-y-4">
+                    {selectedDayBreakdown.entries.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/40 py-12 text-center">
+                        <CalendarDays size={26} className="mx-auto text-slate-400 mb-2" />
+                        <p className="text-xs font-semibold text-slate-700">
+                          No {calendarSideTypeFilter === 'All' ? 'records' : calendarSideTypeFilter.toLowerCase() + ' entries'} on {format(calendarSelectedDate, 'EEE, dd MMM yyyy')}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-1">
+                          Select a highlighted date on the calendar or switch the filter above to inspect other entries.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Category-wise Detailed View */}
+                        {calendarPanelTab === 'category' && (
+                          <div className="space-y-3">
+                            {selectedDayBreakdown.byCategory.map((cat) => {
+                              const share = selectedDayBreakdown.filteredTotal > 0
+                                ? Math.round((cat.total / selectedDayBreakdown.filteredTotal) * 100)
+                                : 0
+                              return (
+                                <div key={cat.name} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                                  <div className="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-bold text-slate-900 font-heading truncate">{cat.name}</span>
+                                        <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-body tabular-nums text-slate-700">
+                                          {cat.count} {cat.count === 1 ? 'item' : 'items'} • {share}%
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <span className="text-xs font-bold font-body tabular-nums text-slate-900 shrink-0">
+                                      {formatINR(cat.total)}
+                                    </span>
+                                  </div>
+                                  <div className="divide-y divide-slate-100">
+                                    {cat.items.map(({ entry, details, isAdvance, amt, empName, route }) => (
+                                      <div key={entry.id} className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+                                        <div className="min-w-0 flex-1">
+                                          <span className="font-semibold text-slate-800">{empName}</span>
+                                          {route && (
+                                            <span className="text-blue-700 font-medium ml-1.5 text-[11px]">
+                                              ({route.fromName} &rarr; {route.toName})
+                                            </span>
+                                          )}
+                                          {(details.displayRemarks || entry.remarks || entry.reason) && (
+                                            <span className="text-slate-600 ml-2 text-xs">
+                                              — {details.displayRemarks || entry.remarks || entry.reason}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className={`font-body tabular-nums font-semibold shrink-0 ${isAdvance ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                          {formatINR(amt)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        {/* Employee-wise Detailed View */}
+                        {calendarPanelTab === 'employee' && (
+                          <div className="space-y-3">
+                            {selectedDayBreakdown.byEmployee.map((emp) => {
+                              const share = selectedDayBreakdown.filteredTotal > 0
+                                ? Math.round((emp.total / selectedDayBreakdown.filteredTotal) * 100)
+                                : 0
+                              return (
+                                <div key={emp.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                                  <div className="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-xs font-bold text-slate-900 font-heading">{emp.name}</span>
+                                        <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-body tabular-nums text-slate-700">
+                                          {emp.count} {emp.count === 1 ? 'item' : 'items'} • {share}%
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap gap-1 mt-1">
+                                        {emp.categories.map((c) => (
+                                          <span key={c} className="rounded bg-blue-50 text-blue-700 border border-blue-100 px-1.5 py-0.5 text-[11px] font-semibold">
+                                            {c}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                    <span className="text-xs font-bold font-body tabular-nums text-slate-900 shrink-0">
+                                      {formatINR(emp.total)}
+                                    </span>
+                                  </div>
+                                  <div className="divide-y divide-slate-100">
+                                    {emp.items.map(({ entry, details, isAdvance, amt, catName, route }) => (
+                                      <div key={entry.id} className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+                                        <div className="min-w-0 flex-1">
+                                          <span className="font-semibold text-slate-800">{catName}</span>
+                                          {route && (
+                                            <span className="text-blue-700 font-medium ml-1.5 text-[11px]">
+                                              ({route.fromName} &rarr; {route.toName})
+                                            </span>
+                                          )}
+                                          {(details.displayRemarks || entry.remarks || entry.reason) && (
+                                            <span className="text-slate-600 ml-2 text-xs">
+                                              — {details.displayRemarks || entry.remarks || entry.reason}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className={`font-body tabular-nums font-semibold shrink-0 ${isAdvance ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                          {formatINR(amt)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        {/* Break-ups View: Expenses on top + Advances at bottom */}
+                        {calendarPanelTab === 'transactions' && (() => {
+                          const expenseEntries = selectedDayBreakdown.entries.filter((entry) => getAccountingEntryType(entry) !== 'Advance')
+                          const advanceEntries = selectedDayBreakdown.entries.filter((entry) => getAccountingEntryType(entry) === 'Advance')
+                          const sections = [
+                            ...(calendarSideTypeFilter !== 'Advance'
+                              ? [{ key: 'Expense', title: 'Expenses', isAdvanceSection: false, items: expenseEntries }]
+                              : []),
+                            ...(calendarSideTypeFilter !== 'Expense'
+                              ? [{ key: 'Advance', title: 'Advances', isAdvanceSection: true, items: advanceEntries }]
+                              : [])
+                          ]
+
+                          return (
+                            <div className="space-y-4">
+                              {sections.map((section) => {
+                                const isAllEmployeesView = reportSelectedEmployees.length === 0
+                                let grossSectionTotal = 0
+                                let transferSectionTotal = 0
+                                section.items.forEach((entry) => {
+                                  const amt = effectiveAmount(entry)
+                                  grossSectionTotal += amt
+                                  if (isCrossEmployeeTransferEntry(entry)) transferSectionTotal += amt
+                                })
+                                const sectionTotal = isAllEmployeesView
+                                  ? grossSectionTotal - transferSectionTotal
+                                  : grossSectionTotal
+                                return (
+                                  <div key={section.key} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                                    <div className={`px-3 py-2 border-b border-slate-200 flex items-center justify-between ${
+                                      section.isAdvanceSection ? 'bg-emerald-50/50' : 'bg-rose-50/40'
+                                    }`}>
+                                      <span className={`text-xs font-bold uppercase tracking-wider font-heading ${
+                                        section.isAdvanceSection ? 'text-emerald-800' : 'text-rose-800'
+                                      }`}>
+                                        {section.title} ({section.items.length})
+                                      </span>
+                                      <div className="text-right">
+                                        <span className={`text-xs font-bold font-body tabular-nums ${
+                                          section.isAdvanceSection ? 'text-emerald-700' : 'text-rose-700'
+                                        }`}>
+                                          {formatINR(sectionTotal)}
+                                        </span>
+                                        {isAllEmployeesView && transferSectionTotal > 0 && (
+                                          <span className="ml-1.5 text-[10px] font-body tabular-nums text-slate-500">
+                                            (excl. trf: {formatINR(transferSectionTotal)})
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {section.items.length === 0 ? (
+                                      <div className="px-3 py-3 text-xs text-slate-600 italic">
+                                        No {section.title.toLowerCase()} recorded on {format(calendarSelectedDate, 'EEE, dd MMM yyyy')}.
+                                      </div>
+                                    ) : (
+                                      <table className="w-full border-collapse text-left">
+                                        <thead>
+                                          <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-700 divide-x divide-slate-200/50">
+                                            <th className="px-2.5 py-2 w-[170px]">Category</th>
+                                            <th className="px-2.5 py-2 whitespace-nowrap w-[1%]">Amount</th>
+                                            <th className="px-2.5 py-2 whitespace-nowrap w-[115px]">Employee</th>
+                                            <th className="px-3 py-2 min-w-[220px]">Remarks</th>
+                                            <th className="px-2 py-2 text-center whitespace-nowrap w-[1%]">Actions</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 text-xs">
+                                          {section.items.map((entry) => {
+                                            const isAdvance = section.isAdvanceSection
+                                            const details = resolveReportEntryDetails(entry, employees, entries)
+                                            const isTransferRow = isCrossEmployeeTransferEntry(entry, details)
+                                            const empName = details.displayEmployeeName || entry.employeeName || '—'
+                                            const catName = details.displayCategory || entry.category || entry.type || '—'
+                                            const route = !isAdvance ? getRecipientRoute(entry, details) : null
+                                            const displayGivenBy = isAdvance ? (details.displayGivenBy || entry.givenByEmployeeName || null) : null
+                                            const rawRemarks = String(details.displayRemarks || entry.remarks || entry.reason || '')
+                                            const cashPaidMatch = rawRemarks.match(/^Cash paid from\s+.+?\s+-\s+(.*)$/i)
+                                            const remarksText = cashPaidMatch ? (cashPaidMatch[1] || '—') : (rawRemarks || '—')
+                                            return (
+                                              <tr key={entry.id} className="hover:bg-slate-50/70 divide-x divide-slate-200/50 align-top">
+                                                <td className="px-2.5 py-2 font-medium text-slate-800 max-w-[190px]">
+                                                  <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 leading-snug">
+                                                    <span>{catName}</span>
+                                                    {isTransferRow && (
+                                                      <span className="inline-flex items-center rounded bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[9.5px] font-semibold text-slate-600">
+                                                        Transfer
+                                                      </span>
+                                                    )}
+                                                    {route && (
+                                                      <span className="text-[11px] text-blue-700 font-medium">
+                                                        ({route.fromName} &rarr; {route.toName})
+                                                      </span>
+                                                    )}
+                                                    {displayGivenBy && (
+                                                      <span className="text-[11px] text-blue-700 font-medium">
+                                                        (Given by {displayGivenBy})
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                </td>
+                                                <td className={`px-2.5 py-2 font-body tabular-nums font-bold whitespace-nowrap ${
+                                                  isAdvance ? 'text-emerald-700' : 'text-rose-700'
+                                                }`}>
+                                                  {formatINR(effectiveAmount(entry))}
+                                                </td>
+                                                <td className="px-2.5 py-2 text-slate-700 max-w-[125px] truncate" title={empName}>
+                                                  {empName}
+                                                </td>
+                                                <td
+                                                  className="px-3 py-2 text-slate-700 min-w-[220px] whitespace-normal break-words leading-snug"
+                                                  title={remarksText !== '—' ? remarksText : undefined}
+                                                >
+                                                  {remarksText}
+                                                </td>
+                                                <td className="px-2 py-2 text-center whitespace-nowrap">
+                                                  <div className="inline-flex items-center gap-1">
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleEdit(entry)}
+                                                      className="p-1 text-amber-600 hover:bg-amber-50 rounded"
+                                                      title="Edit & Revoke"
+                                                    >
+                                                      <Edit2 size={12} />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleDelete(entry.id)}
+                                                      className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                                      title="Delete Transaction"
+                                                    >
+                                                      <Trash2 size={12} />
+                                                    </button>
+                                                  </div>
+                                                </td>
+                                              </tr>
+                                            )
+                                          })}
+                                        </tbody>
+                                        <tfoot>
+                                          <tr className="border-t border-slate-200 bg-slate-50 text-xs font-bold divide-x divide-slate-200/50">
+                                            <td className="px-2.5 py-2" />
+                                            <td className={`px-2.5 py-2 font-body tabular-nums whitespace-nowrap ${
+                                              section.isAdvanceSection ? 'text-emerald-700' : 'text-rose-700'
+                                            }`}>
+                                              {formatINR(sectionTotal)}
+                                            </td>
+                                            <td className="px-2.5 py-2" colSpan={3} />
+                                          </tr>
+                                        </tfoot>
+                                      </table>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )
+                        })()}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Medical Claims & Quotas Dashboard */}
