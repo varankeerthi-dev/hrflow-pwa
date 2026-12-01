@@ -7,7 +7,7 @@ import { collection, getDocs, addDoc, updateDoc, doc, getDoc, setDoc, serverTime
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
 import { z } from 'zod'
-import { Wallet, Calendar, Plus, Trash2, Edit, Edit2, Save, X, Paperclip, Eye, FileText, Copy, Link, GripVertical, Filter, ChevronLeft, ChevronRight, ChevronDown, Check, Search, AtSign, AlertCircle, MapPin, Crosshair, Building2, Users, ArrowRight, ArrowLeft, HeartPulse, Sparkles } from 'lucide-react'
+import { Wallet, Calendar, Plus, Trash2, Edit, Edit2, Save, X, Paperclip, Eye, FileText, Copy, Link, GripVertical, Filter, ChevronLeft, ChevronRight, ChevronDown, Check, Search, AtSign, AlertCircle, MapPin, Crosshair, Building2, Users, ArrowRight, ArrowLeft, HeartPulse, Sparkles, HardHat } from 'lucide-react'
 import {
   Avatar as MuiAvatar,
   Box,
@@ -38,6 +38,7 @@ import MapLocationPicker from '../ui/MapLocationPicker'
 
 import SalarySlabSettings from './SalarySlabSettings'
 import AllowanceSettings from './AllowanceSettings'
+import SubcontractorManagementTab from './SubcontractorManagementTab'
 import {
   EMPLOYEE_STATUS_ACTIVE,
   EMPLOYEE_STATUS_OPTIONS,
@@ -401,6 +402,12 @@ const settingsSubTabMeta = {
     kicker: '',
     pill: 'Leave rules',
   },
+  subcontractor: {
+    title: 'Sub-Contractors',
+    description: 'Manage individual workers and contractor firms, GPay/bank details, KYC, and Active/Inactive status.',
+    kicker: '',
+    pill: 'Vendors',
+  },
 }
 
 const mobileSettingsItemMeta = {
@@ -411,6 +418,7 @@ const mobileSettingsItemMeta = {
   policy: { group: 'General', title: 'Policy', detail: 'Full Day, grace and late rules', icon: AlertCircle },
   leave_policy: { group: 'General', title: 'Leave Policy', detail: 'Paid leave, sandwich and threshold rules', icon: Calendar },
   advance_cat: { group: 'Others', title: 'Categories', detail: 'Advance and expense request types', icon: Wallet },
+  subcontractor: { group: 'Others', title: 'Sub-Contractors', detail: 'Firms, workers, GPay, bank & KYC details', icon: HardHat },
   holidays: { group: 'Others', title: 'Holidays', detail: 'Holiday calendar and weekly offs', icon: Calendar },
   site_geofence: { group: 'Others', title: 'Site Geofence', detail: 'Attendance locations and radius', icon: MapPin },
   approval_settings: { group: 'Others', title: 'Approval Settings', detail: 'Approval stages and workflows', icon: Check },
@@ -556,6 +564,7 @@ export default function SettingsTab({ initialSubTab }) {
     { id: 'approval_settings', label: 'Approval Settings', module: 'Settings' },
     { id: 'my_portal_approval', label: 'My Portal Approval', module: 'Settings' },
     { id: 'allowance', label: 'Allowance Settings', module: 'Settings' },
+    { id: 'subcontractor', label: 'Sub-Contractors', module: 'Settings' },
     { id: 'policy', label: 'Policy', module: 'Settings' },
     { id: 'leave_policy', label: 'Leave Policy', module: 'Settings' }
   ]
@@ -5978,6 +5987,8 @@ export default function SettingsTab({ initialSubTab }) {
         {activeSubTab === 'my_portal_approval' && renderMyPortalApprovalSettings()}
 
         {activeSubTab === 'allowance' && <AllowanceSettings />}
+
+        {activeSubTab === 'subcontractor' && <SubcontractorManagementTab />}
 
         {activeSubTab === 'employee' && (() => {
           const canCreateEmployee = isAdmin || userPermissions['Employees']?.create === true

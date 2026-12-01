@@ -17,6 +17,7 @@ export const DEFAULT_ADVANCE_CATEGORIES = [
   'Site Advance',
   'Medical Advance',
   'Festival Advance',
+  'Subcontractor Payment',
   'Others'
 ]
 

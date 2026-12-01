@@ -63,6 +63,7 @@ import EmployeesTab from '../components/tabs/EmployeesTab'
 import HomeTab from '../components/tabs/HomeTab'
 import HelpTab from '../components/tabs/HelpTab'
 import OperationsTab from '../components/tabs/OperationsTab'
+import SubcontractorAttendanceReportTab from '../components/tabs/SubcontractorAttendanceReportTab'
 import { useSidebar } from '../contexts/SidebarContext'
 
 // ─── Simple Error Boundary ───────────────────────────────────────────────────
@@ -321,11 +322,12 @@ export default function Dashboard() {
     { id: 'engage', label: 'Engage', icon: <Handshake size={18} strokeWidth={1.75} />, module: 'Engagement' },
     { id: 'chat', label: 'Team Chat', icon: <MessageSquare size={18} strokeWidth={1.75} />, module: 'Engagement' },
     { id: 'recruitment', label: 'Recruitment', icon: <Briefcase size={18} strokeWidth={1.75} />, module: 'Recruitment' },
-    { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} strokeWidth={1.75} />, module: 'Reports', children: ['attendance-reports', 'site-reports'] },
+    { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} strokeWidth={1.75} />, module: 'Reports', children: ['attendance-reports', 'site-reports', 'subcontractor-reports'] },
     { id: 'accountant', label: 'Accountant', icon: <Banknote size={18} strokeWidth={1.75} />, module: 'Finance' },
     { id: 'portal', label: 'My Portal', icon: <User size={18} strokeWidth={1.75} />, module: 'EmployeePortal' },
     { id: 'attendance-reports', label: 'Attendance Reports', icon: null, module: 'Attendance' },
     { id: 'site-reports', label: 'Site Report', icon: null, module: 'Reports' },
+    { id: 'subcontractor-reports', label: 'Sub-Contractor', icon: null, module: 'Reports' },
     { id: 'settings', label: 'Settings', icon: <Settings size={18} strokeWidth={1.75} />, module: 'Settings' },
     { id: 'help', label: 'Help', icon: <LifeBuoy size={18} strokeWidth={1.75} />, module: 'Settings' },
   ], [])
@@ -513,7 +515,7 @@ export default function Dashboard() {
     const hrItems = visibleTabs.filter(t => hrTabs.includes(t.id)).sort(byOrder(hrTabs))
     const manageItems = visibleTabs.filter(t => manageTabs.includes(t.id)).sort(byOrder(manageTabs))
     const systemItems = visibleTabs.filter(t => systemTabs.includes(t.id)).sort(byOrder(systemTabs))
-    const reportsChildren = visibleTabs.filter(t => ['attendance-reports', 'site-reports'].includes(t.id))
+    const reportsChildren = visibleTabs.filter(t => ['attendance-reports', 'site-reports', 'subcontractor-reports'].includes(t.id))
     const hrParent = hrItems.length > 0 ? menuGroups.hr : null
     const reportsParentGroup = reportsChildren.length > 0 ? menuGroups.reports : null
     // Keep the active group open so the current child stays visible
@@ -630,6 +632,7 @@ export default function Dashboard() {
       case 'attendance-list': return <AttendanceTab defaultSubTab={attendanceSubTab} onSubTabChange={setAttendanceSubTab} onDirtyChange={setAttendanceDirty} onConfigAllowance={() => { if (navigateToTab('settings')) setSettingsSubTab('allowance') }} onOpenHolidaySettings={() => { if (navigateToTab('settings')) setSettingsSubTab('holidays') }} onReviewEmployees={() => navigateToTab('employees')} />
       case 'attendance-reports': return <AttendanceTab defaultSubTab="reports" onDirtyChange={setAttendanceDirty} onConfigAllowance={() => { if (navigateToTab('settings')) setSettingsSubTab('allowance') }} onOpenHolidaySettings={() => { if (navigateToTab('settings')) setSettingsSubTab('holidays') }} onReviewEmployees={() => navigateToTab('employees')} />
       case 'site-reports': return <SiteReportTab />
+      case 'subcontractor-reports': return <SubcontractorAttendanceReportTab />
       case 'correction': return <CorrectionTab />
       case 'leave': return <LeaveTab />
       case 'approvals': return <ApprovalsTab />
@@ -912,6 +915,16 @@ export default function Dashboard() {
                               }`}
                             >
                               Monthly Summary
+                            </button>
+                            <button
+                              onClick={() => setAttendanceSubTab('subcontractor-log')}
+                              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
+                                attendanceSubTab === 'subcontractor-log'
+                                  ? 'border-blue-600 text-blue-700'
+                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                              }`}
+                            >
+                              Log Sub-Contractor
                             </button>
                           </div>
                         </div>

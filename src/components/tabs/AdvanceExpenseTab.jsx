@@ -800,7 +800,7 @@ function AdvanceExpenseMobileRow({
 export default function AdvanceExpenseTab({ defaultModule, activeModule: activeModuleProp, onModuleChange, onDirtyChange, portalMode = false, portalEmployeeId = null }) {
   const { user } = useAuth()
   const { employees } = useEmployees(user?.orgId)
-  const { subcontractors, subcontractorNames, quickAddSubcontractorName } = useSubcontractors(user?.orgId, user)
+  const { subcontractors, activeSubcontractors, subcontractorNames, quickAddSubcontractorName } = useSubcontractors(user?.orgId, user)
   
   // Sort employees: Active employees at top, Inactive employees at bottom
   const sortedEmployees = useMemo(() => {
@@ -875,6 +875,9 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
     if (!names.some(c => c.toLowerCase().trim() === 'given to others')) {
       names.push('Given to Others')
     }
+    if (!names.some(c => isSubcontractorCategory(c))) {
+      names.push('Subcontractor Payment')
+    }
     const globalMedAdv = orgSettings?.medicalEligibility?.advanceCategory || 'Medical Advance'
     if (!names.some(c => isMedicalCategory(c))) {
       names.push(globalMedAdv)
@@ -889,6 +892,9 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
     const names = list.map(c => typeof c === 'string' ? c : c?.name).filter(Boolean)
     if (!names.some(c => c.toLowerCase() === 'petrol')) names.unshift('Petrol')
     if (!names.some(c => c.toLowerCase().replace(/[\s_-]+/g, '') === 'sitepetrol')) names.splice(1, 0, 'Sitepetrol')
+    if (!names.some(c => isSubcontractorCategory(c))) {
+      names.push('Subcontractor Payment')
+    }
     const globalMedExp = orgSettings?.medicalEligibility?.expenseCategory || 'Medical Expense'
     if (!names.some(c => isMedicalCategory(c))) {
       names.push(globalMedExp)
@@ -1401,6 +1407,56 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
     enabled: !!user?.orgId && (!portalMode || !!portalEmployeeId)
   })
 
+  // Shared active + previously saved subcontractor names (explicitly Inactive excluded unless already chosen on row)
+  const buildSubcontractorOptions = useCallback((currentCustomName = '') => {
+    const inactiveSet = new Set(
+      (subcontractors || []).filter((s) => s.status === 'Inactive' && s.name?.trim()).map((s) => s.name.trim().toLowerCase())
+    )
+    const opts = (activeSubcontractors || []).map((s) => ({
+      id: s.id,
+      value: s.name,
+      label: `${s.salutation ? `${s.salutation}. ` : ''}${s.name}${s.specialization ? ` (${s.specialization})` : ''}`
+    }))
+    const seen = new Set(opts.map((o) => o.value.toLowerCase()))
+    ;(subcontractorNames || []).forEach((name) => {
+      const trimmed = String(name || '').trim()
+      if (trimmed && !seen.has(trimmed.toLowerCase()) && !inactiveSet.has(trimmed.toLowerCase())) {
+        seen.add(trimmed.toLowerCase())
+        opts.push({ id: '', value: trimmed, label: `${trimmed} (Saved)` })
+      }
+    })
+    ;(entries || []).forEach((item) => {
+      if (isSubcontractorCategory(item.category) || item.subcontractorName) {
+        let hist = String(item.subcontractorName || item.paidToCustomName || item.paidToName || '').trim()
+        if (!hist) {
+          const bracket = String(item.category || '').match(/\[(.*?)\]/)
+          if (bracket && bracket[1]?.trim()) hist = bracket[1].trim()
+        }
+        if (
+          !hist &&
+          (item.paymentSource === 'company_account' || item.isCompanyAccountAdvance || item.paidFromAccount) &&
+          item.employeeName &&
+          item.employeeName.toLowerCase().trim() !== 'unknown'
+        ) {
+          hist = String(item.employeeName).trim()
+        }
+        if (hist && !seen.has(hist.toLowerCase()) && !inactiveSet.has(hist.toLowerCase())) {
+          seen.add(hist.toLowerCase())
+          opts.push({ id: '', value: hist, label: `${hist} (Previously Saved)` })
+        }
+      }
+    })
+    const curr = String(currentCustomName || '').trim()
+    if (curr && !seen.has(curr.toLowerCase())) {
+      opts.unshift({
+        id: '',
+        value: curr,
+        label: inactiveSet.has(curr.toLowerCase()) ? `${curr} (Inactive)` : curr
+      })
+    }
+    return opts
+  }, [subcontractors, activeSubcontractors, subcontractorNames, entries])
+
   // My Portal must reflect a manager's approval decision without requiring the
   // employee to leave and reopen the page. The same entries feed both the
   // submitted history and the right-side recent-expense summary.
@@ -1674,6 +1730,14 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
           paidToType: row.paidToType || (isAdvanceTransfer || isCompanyAccount ? 'employee' : null),
           paidToName: paidToName || (recipientEmpForAdv ? recipientEmpForAdv.name : null),
           paidToCustomName: row.paidToCustomName || null,
+          ...(isSubcontractorCategory(resolvedCategory) && (row.paidToCustomName || paidToName) ? (() => {
+            const targetSubName = String(row.paidToCustomName || paidToName || '').trim()
+            const matchedSub = (subcontractors || []).find((s) => s.name?.toLowerCase().trim() === targetSubName.toLowerCase())
+            return {
+              subcontractorId: row.subcontractorId || matchedSub?.id || null,
+              subcontractorName: targetSubName
+            }
+          })() : {}),
           paymentSource: isCompanyAccount ? 'company_account' : (paymentSource || 'employee'),
           companyAccount: isCompanyAccount ? selectedCompanyAccount : null,
           paidFromAccount: isCompanyAccount ? selectedCompanyAccount : null,
@@ -1982,13 +2046,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
       }
     }
 
-    // Subcontractor options: list of saved contractors for this tenant
-    const subcontractorOptions = (subcontractors || [])
-      .filter(s => s.status !== 'Inactive')
-      .map(s => ({
-        label: s.name + (s.specialization ? ` (${s.specialization})` : ''),
-        value: s.name
-      }))
+    const subcontractorOptions = buildSubcontractorOptions(isSubcontractor ? row.paidToCustomName : '')
 
     const displayValue = (() => {
       if (row.paidToType === 'custom' && row.paidToCustomName) {
@@ -3148,7 +3206,8 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
         : resolveAccountingEntryType({ ...editForm, category }, advanceCategoriesList, expenseCategoriesList)
 
       const isExpense = type === 'Expense'
-      const isEditTransfer = !isExpense && (editForm.category?.toLowerCase().includes('given to others') || editForm.category?.toLowerCase().includes('cash advance') || editForm.paymentSource === 'company_account')
+      const isPayableCatEdit = isCategoryPayableToOthers(category) || isSubcontractorCategory(category)
+      const isEditTransfer = (!isExpense && (editForm.category?.toLowerCase().includes('given to others') || editForm.category?.toLowerCase().includes('cash advance') || editForm.paymentSource === 'company_account')) || isPayableCatEdit
       const isCompanyAccount = isEditTransfer && editForm.paymentSource === 'company_account'
 
       const selectedCompanyAccount = editForm.companyAccount || sessionAccount || companyAccountsList?.[0] || 'Main Bank Account'
@@ -3196,11 +3255,14 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
         givenByEmployeeId: finalGivenByEmployeeId,
         givenByEmployeeName: finalGivenByEmployeeName,
         paidByName: finalPaidByName,
-        paidTo: isEditTransfer ? (editForm.paidTo || finalEmployeeId) : null,
+        paidTo: isEditTransfer ? (editForm.paidToType === 'custom' ? null : (editForm.paidTo || finalEmployeeId)) : null,
         paidToName: isEditTransfer ? finalPaidToName : null,
         paidToType: isEditTransfer ? (editForm.paidToType || 'employee') : null,
         paidToCustomName: isEditTransfer ? (editForm.paidToCustomName || null) : null,
-        transferredToName: isEditTransfer ? finalPaidToName : null
+        transferredToName: isEditTransfer ? finalPaidToName : null,
+        ...(isSubcontractorCategory(category) && (editForm.paidToCustomName || finalPaidToName)
+          ? { subcontractorName: String(editForm.paidToCustomName || finalPaidToName || '').trim() }
+          : {})
       }
 
       await updateMutation.mutateAsync({ id: editingId, data: updatedData, revokeAdvFlag: revokeAdvance })
@@ -6079,7 +6141,27 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                       </div>
 
                       {editForm.paidToType === 'custom' ? (
-                        <div className="space-y-1 pt-1">
+                        <div className="space-y-1.5 pt-1">
+                          {isSubcontractorCategory(editForm.category) && (
+                            <>
+                              <label className="block text-[11px] font-medium text-slate-600">Select Sub-Contractor</label>
+                              <select
+                                value={editForm.paidToCustomName || ''}
+                                onChange={e => setEditForm(f => ({
+                                  ...f,
+                                  paidToCustomName: e.target.value,
+                                  paidToName: e.target.value,
+                                  subcontractorName: e.target.value
+                                }))}
+                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                              >
+                                <option value="">-- Select Sub-Contractor --</option>
+                                {buildSubcontractorOptions(editForm.paidToCustomName).map((opt) => (
+                                  <option key={opt.id || opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                              </select>
+                            </>
+                          )}
                           <label className="block text-[11px] font-medium text-slate-600">External Recipient Name</label>
                           <input
                             type="text"
@@ -6087,7 +6169,8 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                             onChange={e => setEditForm(f => ({
                               ...f,
                               paidToCustomName: e.target.value,
-                              paidToName: e.target.value
+                              paidToName: e.target.value,
+                              ...(isSubcontractorCategory(f.category) ? { subcontractorName: e.target.value } : {})
                             }))}
                             placeholder="Enter recipient name..."
                             className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
@@ -8002,93 +8085,146 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                                             )}
                                           </div>
 
-                                          {/* Step 2: Recipient / Beneficiary Employee */}
-                                          <div className="border-t border-slate-100 pt-2">
-                                            <div className="flex items-center justify-between mb-1">
-                                              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                                2. Received By (Recipient Employee)
-                                              </label>
-                                              {row.paidTo && (
-                                                <span className="text-[10px] font-bold text-blue-600">
-                                                  Selected: {employees.find(e => e.id === row.paidTo)?.name || row.paidTo}
-                                                </span>
-                                              )}
-                                            </div>
+                                          {/* Step 2: Recipient (Sub-Contractor or Employee) */}
+                                          {(() => {
+                                            const isSubRow = isSubcontractorCategory(row.category) || isSubcontractorCategory(row.customCategory)
+                                            const subOpts = isSubRow ? buildSubcontractorOptions(row.paidToCustomName) : []
+                                            const filteredSubOpts = subOpts.filter((o) =>
+                                              o.label.toLowerCase().includes((paidToSearchTerm || '').toLowerCase())
+                                            )
+                                            return (
+                                              <div className="border-t border-slate-100 pt-2">
+                                                <div className="flex items-center justify-between mb-1">
+                                                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                    {isSubRow ? '2. Paid To (Active Sub-Contractor)' : '2. Received By (Recipient Employee)'}
+                                                  </label>
+                                                  {(isSubRow ? row.paidToCustomName : row.paidTo) && (
+                                                    <span className="text-[10px] font-bold text-blue-600 truncate max-w-[140px]">
+                                                      {isSubRow
+                                                        ? row.paidToCustomName
+                                                        : (employees.find(e => e.id === row.paidTo)?.name || row.paidTo)}
+                                                    </span>
+                                                  )}
+                                                </div>
 
-                                            {/* Search Input */}
-                                            <div className="relative mb-1.5">
-                                              <Search size={12} className="absolute left-2.5 top-2 text-slate-400" />
-                                              <input
-                                                type="text"
-                                                value={paidToSearchTerm}
-                                                onChange={(e) => setPaidToSearchTerm(e.target.value)}
-                                                placeholder="Type to search employee..."
-                                                className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-2.5 py-1 text-xs outline-none focus:border-blue-500 focus:bg-white"
-                                                autoFocus
-                                              />
-                                            </div>
+                                                {/* Search Input */}
+                                                <div className="relative mb-1.5">
+                                                  <Search size={12} className="absolute left-2.5 top-2 text-slate-400" />
+                                                  <input
+                                                    type="text"
+                                                    value={paidToSearchTerm}
+                                                    onChange={(e) => setPaidToSearchTerm(e.target.value)}
+                                                    placeholder={isSubRow ? 'Search active sub-contractors...' : 'Type to search employee...'}
+                                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-2.5 py-1 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                                                    autoFocus
+                                                  />
+                                                </div>
 
-                                            {/* 2-Column Grid Layout of Active Employees */}
-                                            <div className="max-h-36 overflow-y-auto grid grid-cols-2 gap-1 py-1 pr-1 slim-scrollbar">
-                                              {employees
-                                                .filter(e => {
-                                                  const isActive = (e.status || 'Active').toLowerCase() === 'active';
-                                                  const selfExpenseEmployeeId = activeModule === 'Add Expense' && expenseMode === 'self' ? getMyEmpId() : '';
-                                                  const payerId = !isCompany ? (row.fromEmployeeId || row.employeeId) : null;
-                                                  const notPayerEmp = !payerId || (e.id !== payerId && e.name !== payerId);
-                                                  const notSelfExpenseEmployee = !selfExpenseEmployeeId || e.id !== selfExpenseEmployeeId;
-                                                  const matchesSearch = e.name.toLowerCase().includes((paidToSearchTerm || '').toLowerCase());
-                                                  return isActive && notPayerEmp && notSelfExpenseEmployee && matchesSearch;
-                                                })
-                                                .map(e => (
-                                                  <button
-                                                    key={e.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                      setAddRows(addRows.map(r => r.id === row.id ? { ...r, paidTo: e.id, paidToType: 'employee', paidToCustomName: '' } : r));
-                                                      setActivePaidToRowId(null);
-                                                      setPaidToSearchTerm('');
-                                                    }}
-                                                    className={`w-full text-left px-2 py-1.5 rounded-lg transition-colors flex items-center justify-between text-[11px] font-semibold cursor-pointer ${
-                                                      row.paidTo === e.id
-                                                        ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200'
-                                                        : 'text-slate-700 hover:bg-slate-100 border border-slate-100'
-                                                    }`}
-                                                  >
-                                                    <span className="truncate">{e.name}</span>
-                                                    {row.paidTo === e.id && <Check size={12} className="text-blue-600 shrink-0" />}
-                                                  </button>
-                                                ))}
-                                            </div>
+                                                {/* 2-Column Grid Layout */}
+                                                <div className="max-h-36 overflow-y-auto grid grid-cols-2 gap-1 py-1 pr-1 slim-scrollbar">
+                                                  {isSubRow ? (
+                                                    filteredSubOpts.length === 0 ? (
+                                                      <div className="col-span-2 py-3 text-center text-[11px] text-slate-400 italic">
+                                                        No active sub-contractors match. Use "+ Add Other Name..." below.
+                                                      </div>
+                                                    ) : (
+                                                      filteredSubOpts.map((opt) => (
+                                                        <button
+                                                          key={opt.id || opt.value}
+                                                          type="button"
+                                                          onClick={() => {
+                                                            setAddRows(addRows.map(r => r.id === row.id ? {
+                                                              ...r,
+                                                              paidTo: '',
+                                                              paidToType: 'custom',
+                                                              paidToCustomName: opt.value,
+                                                              subcontractorId: opt.id || ''
+                                                            } : r));
+                                                            setActivePaidToRowId(null);
+                                                            setPaidToSearchTerm('');
+                                                          }}
+                                                          className={`w-full text-left px-2 py-1.5 rounded-lg transition-colors flex items-center justify-between text-[11px] font-semibold cursor-pointer ${
+                                                            (row.paidToCustomName || '').toLowerCase() === opt.value.toLowerCase()
+                                                              ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200'
+                                                              : 'text-slate-700 hover:bg-slate-100 border border-slate-100'
+                                                          }`}
+                                                        >
+                                                          <span className="truncate">{opt.label}</span>
+                                                          {(row.paidToCustomName || '').toLowerCase() === opt.value.toLowerCase() && (
+                                                            <Check size={12} className="text-blue-600 shrink-0" />
+                                                          )}
+                                                        </button>
+                                                      ))
+                                                    )
+                                                  ) : (
+                                                    employees
+                                                      .filter(e => {
+                                                        const isActive = (e.status || 'Active').toLowerCase() === 'active';
+                                                        const selfExpenseEmployeeId = activeModule === 'Add Expense' && expenseMode === 'self' ? getMyEmpId() : '';
+                                                        const payerId = !isCompany ? (row.fromEmployeeId || row.employeeId) : null;
+                                                        const notPayerEmp = !payerId || (e.id !== payerId && e.name !== payerId);
+                                                        const notSelfExpenseEmployee = !selfExpenseEmployeeId || e.id !== selfExpenseEmployeeId;
+                                                        const matchesSearch = e.name.toLowerCase().includes((paidToSearchTerm || '').toLowerCase());
+                                                        return isActive && notPayerEmp && notSelfExpenseEmployee && matchesSearch;
+                                                      })
+                                                      .map(e => (
+                                                        <button
+                                                          key={e.id}
+                                                          type="button"
+                                                          onClick={() => {
+                                                            setAddRows(addRows.map(r => r.id === row.id ? { ...r, paidTo: e.id, paidToType: 'employee', paidToCustomName: '' } : r));
+                                                            setActivePaidToRowId(null);
+                                                            setPaidToSearchTerm('');
+                                                          }}
+                                                          className={`w-full text-left px-2 py-1.5 rounded-lg transition-colors flex items-center justify-between text-[11px] font-semibold cursor-pointer ${
+                                                            row.paidTo === e.id
+                                                              ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200'
+                                                              : 'text-slate-700 hover:bg-slate-100 border border-slate-100'
+                                                          }`}
+                                                        >
+                                                          <span className="truncate">{e.name}</span>
+                                                          {row.paidTo === e.id && <Check size={12} className="text-blue-600 shrink-0" />}
+                                                        </button>
+                                                      ))
+                                                  )}
+                                                </div>
 
-                                            <button
-                                              type="button"
-                                              onClick={() => handleRowChange(row.id, 'paidToType', 'custom')}
-                                              className="w-full text-left px-2 py-1 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors text-xs font-bold border-t border-slate-100 pt-1.5 cursor-pointer"
-                                            >
-                                              + Add Other Name...
-                                            </button>
-
-                                            {row.paidToType === 'custom' && (
-                                              <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                                                <input
-                                                  type="text"
-                                                  value={row.paidToCustomName || ''}
-                                                  onChange={(e) => handleRowChange(row.id, 'paidToCustomName', e.target.value)}
-                                                  placeholder="Enter recipient name..."
-                                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-blue-500"
-                                                  autoFocus
-                                                />
                                                 <button
                                                   type="button"
-                                                  onClick={() => { setActivePaidToRowId(null); setPaidToSearchTerm(''); }}
-                                                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[10px] shrink-0 cursor-pointer font-heading"
+                                                  onClick={() => handleRowChange(row.id, 'paidToType', 'custom')}
+                                                  className="w-full text-left px-2 py-1 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors text-xs font-bold border-t border-slate-100 pt-1.5 cursor-pointer"
                                                 >
-                                                  Save
+                                                  {isSubRow ? '+ Add Sub-Contractor Name...' : '+ Add Other Name...'}
                                                 </button>
+
+                                                {row.paidToType === 'custom' && (
+                                                  <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                                                    <input
+                                                      type="text"
+                                                      value={row.paidToCustomName || ''}
+                                                      onChange={(e) => handleRowChange(row.id, 'paidToCustomName', e.target.value)}
+                                                      placeholder={isSubRow ? 'Type contractor name & save...' : 'Enter recipient name...'}
+                                                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-blue-500"
+                                                      autoFocus
+                                                    />
+                                                    <button
+                                                      type="button"
+                                                      onClick={async () => {
+                                                        if (isSubRow && row.paidToCustomName?.trim()) {
+                                                          await quickAddSubcontractorName(row.paidToCustomName.trim())
+                                                        }
+                                                        setActivePaidToRowId(null);
+                                                        setPaidToSearchTerm('');
+                                                      }}
+                                                      className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[10px] shrink-0 cursor-pointer font-heading"
+                                                    >
+                                                      Save
+                                                    </button>
+                                                  </div>
+                                                )}
                                               </div>
-                                            )}
-                                          </div>
+                                            )
+                                          })()}
                                         </>
                                       );
                                     })()}

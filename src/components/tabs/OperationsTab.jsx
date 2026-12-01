@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { Calendar, Car, Clock, HardHat } from 'lucide-react'
 import ImportantDatesTab from './ImportantDatesTab'
 import VehicleManagementTab from './VehicleManagementTab'
 import ShiftPlanningTab from './ShiftPlanningTab'
-import SubcontractorManagementTab from './SubcontractorManagementTab'
+import SubcontractorWorkspaceTab from './SubcontractorWorkspaceTab'
 import { SubTabsNav } from '../ui/SubTabsNav'
 
 const subTabs = [
@@ -15,10 +15,12 @@ const subTabs = [
 
 export default function OperationsTab({ initialSubTab = 'dates' }) {
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab)
+  const [prevInitialSubTab, setPrevInitialSubTab] = useState(initialSubTab)
 
-  useEffect(() => {
-    if (initialSubTab) setActiveSubTab(initialSubTab)
-  }, [initialSubTab])
+  if (initialSubTab && initialSubTab !== prevInitialSubTab) {
+    setPrevInitialSubTab(initialSubTab)
+    setActiveSubTab(initialSubTab)
+  }
 
   return (
     <div className="flex flex-col h-full bg-white" style={{ fontFamily: "'Inter', sans-serif" }}>
@@ -31,7 +33,7 @@ export default function OperationsTab({ initialSubTab = 'dates' }) {
       {activeSubTab === 'dates' && <ImportantDatesTab />}
       {activeSubTab === 'vehicles' && <VehicleManagementTab initialSubTab="mileage-tracker" />}
       {activeSubTab === 'shift-planning' && <ShiftPlanningTab />}
-      {activeSubTab === 'subcontractor' && <SubcontractorManagementTab />}
+      {activeSubTab === 'subcontractor' && <SubcontractorWorkspaceTab />}
     </div>
   )
 }

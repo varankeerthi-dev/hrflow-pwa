@@ -10,12 +10,15 @@ import { collection, doc, getDoc, getDocs, query, updateDoc, arrayUnion, where }
 import Spinner from '../ui/Spinner'
 import Modal from '../ui/Modal'
 import TimePicker from '../ui/TimePicker'
+import TimeEditableCell from '../ui/TimeEditableCell'
+import { formatTimeDisplay, convertShorthand } from '../../lib/timeUtils'
 import RemarksDropdown from '../ui/RemarksDropdown'
 import { isEmployeeActiveStatus } from '../../lib/employeeStatus'
 import { getEligibleAllowanceCategories, getAllowanceAmount } from '../../lib/allowanceRules'
 import { useAllowanceCategories, useAllowanceClaims, fetchAllowanceApprovalMode } from '../../hooks/useAllowances'
 import SummaryTab from './SummaryTab'
 import SalarySlipTab from './SalarySlipTab'
+import SubcontractorAttendanceLog from './SubcontractorAttendanceLog'
 import { SubTabsNav } from '../ui/SubTabsNav'
 import { ChevronLeft, ChevronRight, Check, Copy, X, Plus, ArrowRight, RefreshCw, Trash2, Calendar, FileText, Search, Download, AlertCircle, AlertTriangle, CalendarX, LayoutGrid, List, MapPin, Clock, MoreVertical, CalendarOff, UserX } from 'lucide-react'
 import { logActivity } from '../../hooks/useActivityLog'
@@ -427,15 +430,6 @@ function getStatusColor(status) {
   }
 }
 
-// Helper for time formatting
-function formatTimeDisplay(time24) {
-  if (!time24) return '';
-  const [h, m] = time24.split(':').map(Number);
-  const p = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${p}`;
-}
-
 function ShiftToggle({ value, onChange, disabled, employeeName }) {
   const shift = value === 'Night' || value === 'DN' ? value : 'Day'
   const options = [
@@ -457,204 +451,6 @@ function ShiftToggle({ value, onChange, disabled, employeeName }) {
     </div>
   )
 }
-
-// Shorthand conversion logic
-function convertShorthand(val, period) {
-  const digits = val.replace(/\D/g, '');
-  let h, m;
-  if (digits.length === 3) {
-    h = parseInt(digits[0], 10);
-    m = parseInt(digits.slice(1), 10);
-  } else if (digits.length === 4) {
-    h = parseInt(digits.slice(0, 2), 10);
-    m = parseInt(digits.slice(2), 10);
-    if (h >= 13 && h <= 23 && m <= 59 && !period) {
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    }
-  } else if (digits.length === 2) {
-    const num = parseInt(digits, 10);
-    if (num <= 12) {
-      h = num;
-      m = 0;
-    } else if (num <= 23 && !period) {
-      return `${String(num).padStart(2, '0')}:00`;
-    } else {
-      h = new Date().getHours() % 12 || 12;
-      m = num > 59 ? 50 : num;
-    }
-  } else if (digits.length === 1) {
-    h = parseInt(digits, 10);
-    m = 0;
-  } else {
-    return null;
-  }
-
-  if (h > 12) h = 12;
-  if (m > 59) m = 59;
-
-  let h24 = h;
-  if (period === 'PM' && h24 !== 12) h24 += 12;
-  if (period === 'AM' && h24 === 12) h24 = 0;
-  
-  return `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function parseFlexibleTime(val) {
-  if (!val || typeof val !== 'string') return null;
-  const clean = val.trim();
-  if (!clean) return null;
-  const lower = clean.toLowerCase();
-
-  const isPM = lower.includes('p') || lower.includes('pm');
-  const isAM = lower.includes('a') || lower.includes('am');
-
-  const colonMatch = lower.match(/^(\d{1,2}):(\d{2})/);
-  if (colonMatch) {
-    let h = parseInt(colonMatch[1], 10);
-    let m = parseInt(colonMatch[2], 10);
-    if (m > 59) m = 59;
-    if (isPM && h < 12) h += 12;
-    else if (isAM && h === 12) h = 0;
-    if (h > 23) h = 23;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  }
-
-  const period = isPM ? 'PM' : (isAM ? 'AM' : null);
-  const digits = lower.replace(/\D/g, '');
-  if (!digits) return null;
-  return convertShorthand(digits, period || (parseInt(digits, 10) >= 12 ? null : 'AM'));
-}
-
-const TimeEditableCell = ({ value, onChange, onShowPicker, disabled, backgroundColor, rowIdx, field, placeholder, extra, error, scope = 'desktop' }) => {
-  const [tempValue, setTempValue] = useState('');
-  const [isEditing, setIsEditing] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-
-  useEffect(() => {
-    if (!isEditing) {
-      setTempValue(value ? formatTimeDisplay(value) : '');
-    }
-  }, [value, isEditing]);
-
-  const commitParsedTime = (val) => {
-    if (!val || !val.trim()) {
-      if (value) onChange('');
-      setIsEditing(false);
-      return;
-    }
-    const parsed = parseFlexibleTime(val);
-    if (parsed) {
-      if (parsed !== value) {
-        onChange(parsed);
-      }
-      setTempValue(formatTimeDisplay(parsed));
-      setIsEditing(false);
-    } else {
-      setTempValue(value ? formatTimeDisplay(value) : '');
-      setIsEditing(false);
-    }
-  };
-
-  const handleKeyDown = (e) => {
-    if (disabled) return;
-    const key = e.key.toLowerCase();
-    if (key === 'a' || key === 'p') {
-      e.preventDefault();
-      const period = key === 'a' ? 'AM' : 'PM';
-      const time24 = convertShorthand(tempValue, period);
-      if (time24) {
-        onChange(time24);
-        setIsEditing(false);
-        // Auto-advance
-        setTimeout(() => {
-          let nextField = field === 'inTime' ? 'outTime' : 'inTime';
-          let nextRowIdx = field === 'outTime' ? rowIdx + 1 : rowIdx;
-          const nextInput = document.querySelector(`[data-row="${scope}-${nextRowIdx}"][data-field="${nextField}"]`);
-          if (nextInput) {
-            nextInput.focus();
-          }
-        }, 50);
-      }
-      return;
-    }
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      commitParsedTime(tempValue);
-      setTimeout(() => {
-        let nextField = field === 'inTime' ? 'outTime' : 'inTime';
-        let nextRowIdx = field === 'outTime' ? rowIdx + 1 : rowIdx;
-        const nextInput = document.querySelector(`[data-row="${scope}-${nextRowIdx}"][data-field="${nextField}"]`);
-        if (nextInput) {
-          nextInput.focus();
-        }
-      }, 50);
-      return;
-    }
-  };
-
-  return (
-    <div className="relative flex flex-col w-full gap-1">
-      <div 
-        onMouseEnter={() => !disabled && setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        className={`relative flex items-center rounded-md border min-h-[32px] transition-all ${
-          error 
-            ? 'border-red-500 shadow-[0_0_0_1px_rgba(239,68,68,0.2)]' 
-            : isHovered && !isEditing
-              ? 'border-gray-400 shadow-[0_1px_3px_rgba(0,0,0,0.05)]' 
-              : 'border-gray-200'
-        }`}
-        style={{ 
-          backgroundColor: disabled 
-            ? '#f9fafb' 
-            : isHovered && !isEditing
-              ? '#f3f4f6' 
-              : backgroundColor 
-        }}
-      >
-        <div 
-          className="flex-1 flex flex-col items-center min-w-0 py-0.5 cursor-text"
-        >
-          <div className="relative w-full">
-            <input
-              type="text"
-              value={tempValue}
-              onChange={(e) => { setTempValue(e.target.value); setIsEditing(true); }}
-              onFocus={(e) => { 
-                setIsEditing(true); 
-                e.target.select();
-              }}
-              onBlur={() => {
-                commitParsedTime(tempValue);
-              }}
-              onKeyDown={handleKeyDown}
-              disabled={disabled}
-              data-row={`${scope}-${rowIdx}`}
-              data-field={field}
-              className="w-full bg-transparent border-none outline-none px-1.5 text-[13px] font-medium text-center tabular-nums text-gray-800 placeholder-gray-400/20 outline-none disabled:text-gray-400 h-7 cursor-text font-body"
-              placeholder={placeholder || "--:--"}
-            />
-            {isEditing && (
-              <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] bg-gray-800 text-white px-2 py-0.5 rounded shadow-sm whitespace-nowrap pointer-events-none z-50 font-body">
-                Type 08a for 08:00 AM, 1210p for 12:10 PM
-              </span>
-            )}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); if (!disabled) onShowPicker(); }}
-          disabled={disabled}
-          className="pr-1.5 shrink-0 text-gray-400 hover:text-indigo-600 cursor-pointer text-xs"
-          aria-label="Open time picker"
-        >
-          🕐
-        </button>
-      </div>
-      {error && <span className="text-[9px] text-red-500 font-bold uppercase leading-none text-center animate-in fade-in duration-300">{error}</span>}
-    </div>
-  );
-};
 
 function CompactAttendanceRow({ row, idx, employees, rows, handleEmployeeSelect, handleClearRow, updateRow, showInTimePicker, setShowInTimePicker, showOutTimePicker, setShowOutTimePicker, validationErrors, allowanceCategories, allowanceSelections, toggleAllowance, remarksOptions, siteConfig, onOpenSiteTimings, handleAddRemarkOption, handleStatusChange, isSunday, isConfiguredHoliday, onOpenStatusModal, onOpenRemarksCopy, onOpenTimeCopy }) {
   const isLeaveActive = row?.leaveCoverage?.state === 'active'
@@ -1443,10 +1239,14 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
   const { employees, loading: empLoading } = useEmployees(user?.orgId, false)
   const { fetchByDate, upsertAttendance, deleteByDate, loading: attLoading, fetchRange, deleteIndividualAttendance } = useAttendance(user?.orgId)
 
-  const [activeSubTab, setActiveSubTab] = useState(defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' ? defaultSubTab : 'attendance') // 'attendance' | 'grid' | 'monthly-summary' | 'reports'
+  const [activeSubTab, setActiveSubTab] = useState(
+    defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'subcontractor-log'
+      ? defaultSubTab
+      : 'attendance'
+  ) // 'attendance' | 'grid' | 'monthly-summary' | 'subcontractor-log' | 'reports'
 
   useEffect(() => {
-    if (defaultSubTab && (defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'attendance')) {
+    if (defaultSubTab && (defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'subcontractor-log' || defaultSubTab === 'attendance')) {
       setActiveSubTab(defaultSubTab)
     }
   }, [defaultSubTab])
@@ -3304,6 +3104,15 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
       {activeSubTab === 'monthly-summary' ? (
         <div className="flex-1 min-h-0 overflow-hidden rounded-[12px] border border-gray-100 bg-white shadow-sm">
           <SalarySlipTab attendanceMonthlySummaryOnly />
+        </div>
+      ) : activeSubTab === 'subcontractor-log' ? (
+        <div className="flex-1 min-h-0 overflow-hidden rounded-[12px] border border-gray-100 bg-white p-3 sm:p-4 shadow-sm">
+          <SubcontractorAttendanceLog
+            siteConfig={siteConfig}
+            remarksOptions={remarksOptions}
+            onAddRemarkOption={handleAddRemarkOption}
+            isHolidayDate={isHolidayDate}
+          />
         </div>
       ) : activeSubTab === 'grid' ? (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white rounded-xl border border-gray-100 p-4">
