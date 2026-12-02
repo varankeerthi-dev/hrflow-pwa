@@ -1212,12 +1212,12 @@ export default function SubcontractorWorkspaceTab() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-white font-body p-4 sm:p-6 space-y-5 overflow-auto">
+    <div className="flex flex-col h-full bg-white font-body p-3 sm:p-6 space-y-4 sm:space-y-5 overflow-auto">
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200 bg-white">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 font-heading tracking-tight">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 font-heading tracking-tight">
               Sub-Contractor Ledger & Bills
             </h1>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 font-mono">
@@ -1230,16 +1230,16 @@ export default function SubcontractorWorkspaceTab() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <button
             type="button"
             onClick={() => setShowRecentlyDeletedModal(true)}
-            className="h-9 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <History size={14} />
-            <span>Recently Deleted</span>
+            <History size={14} className="shrink-0" />
+            <span className="truncate">Recently Deleted</span>
             {(deletedBills.length + deletedAdvExpEntries.length) > 0 && (
-              <span className="rounded-full bg-slate-900 text-white px-1.5 py-0.5 text-[10px] font-mono">
+              <span className="rounded-full bg-slate-900 text-white px-1.5 py-0.5 text-[10px] font-mono shrink-0">
                 {deletedBills.length + deletedAdvExpEntries.length}
               </span>
             )}
@@ -1247,31 +1247,31 @@ export default function SubcontractorWorkspaceTab() {
           <button
             type="button"
             onClick={() => setShowLedgerExportView(true)}
-            className="h-9 px-3.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold font-heading flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-3 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold font-heading flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Download size={14} />
-            <span>Download Ledger (A4 PDF)</span>
+            <Download size={14} className="shrink-0" />
+            <span className="truncate">Ledger PDF</span>
           </button>
           <button
             type="button"
             onClick={() => openPaymentModal()}
-            className="h-9 px-3.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold font-heading shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+            className="h-9 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold font-heading shadow-sm flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
           >
-            <IndianRupee size={14} />
-            <span>Record Payment</span>
+            <IndianRupee size={14} className="shrink-0" />
+            <span className="truncate">Record Payment</span>
           </button>
           <button
             type="button"
             onClick={() => openAddBillModal('expense')}
-            className="h-9 px-3.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold font-heading flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold font-heading flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Plus size={15} />
-            <span>Add Expense</span>
+            <Plus size={15} className="shrink-0" />
+            <span className="truncate">Add Expense</span>
           </button>
           <button
             type="button"
             onClick={() => openAddBillModal('bill')}
-            className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs sm:text-sm font-bold font-heading shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+            className="col-span-2 sm:col-span-1 h-10 sm:h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs sm:text-sm font-bold font-heading shadow-sm flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
           >
             <Plus size={16} />
             <span>Add Sub-Contractor Bill</span>
@@ -1280,14 +1280,14 @@ export default function SubcontractorWorkspaceTab() {
       </div>
 
       {/* Filters Row: Month Selector + Contractor Filter + Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3 bg-white">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full md:w-auto">
           {/* Month Stepper */}
-          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
+          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs w-full sm:w-auto">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
-              className="p-1.5 text-slate-600 hover:bg-slate-50 rounded"
+              className="h-8 w-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 rounded cursor-pointer"
               aria-label="Previous month"
             >
               <ChevronLeft size={15} />
@@ -1296,13 +1296,13 @@ export default function SubcontractorWorkspaceTab() {
               type="month"
               value={selectedMonth}
               onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-              className="h-7 px-2 text-xs font-bold text-slate-800 font-heading bg-white outline-none cursor-pointer"
+              className="h-8 px-2 text-xs font-bold text-slate-800 font-heading bg-white outline-none cursor-pointer flex-1 sm:flex-initial text-center"
               aria-label="Select month"
             />
             <button
               type="button"
               onClick={() => stepMonth(1)}
-              className="p-1.5 text-slate-600 hover:bg-slate-50 rounded"
+              className="h-8 w-8 flex items-center justify-center text-slate-600 hover:bg-slate-50 rounded cursor-pointer"
               aria-label="Next month"
             >
               <ChevronRight size={15} />
@@ -1312,7 +1312,7 @@ export default function SubcontractorWorkspaceTab() {
           <select
             value={selectedContractorFilter}
             onChange={(e) => setSelectedContractorFilter(e.target.value)}
-            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+            className="h-9 w-full sm:w-auto rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
           >
             <option value="all">All Sub-Contractors ({filterDropdownContractors.length})</option>
             {filterDropdownContractors.map((name) => (
@@ -1388,8 +1388,96 @@ export default function SubcontractorWorkspaceTab() {
         <div className="rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
           {/* 1. MONTHLY EXPENSE TAB */}
           {activeMonthlyTab === 'expense' && (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {monthlyExpenseRows.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-slate-500">
+                    No sub-contractor expenses or site log allowances for {formatMonthTitle(selectedMonth)}.
+                  </div>
+                ) : (
+                  monthlyExpenseRows.map((row) => (
+                    <div key={row.id} className="p-3.5 space-y-2 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-sm font-bold text-slate-900 truncate">{row.subcontractorName}</span>
+                            {row.contractorType === 'company' && row.manpowerCount && (
+                              <span className="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-mono text-blue-700">
+                                {row.manpowerCount} MP
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                            <span className="font-mono">{formatDisplayDate(row.date)}</span>
+                            <span className={`inline-flex rounded px-1.5 py-0.2 text-[10px] font-bold border ${
+                              row.sourceType === 'Site Log'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}>
+                              {row.sourceType}
+                            </span>
+                            {row.deductFromPayable && (
+                              <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.2 text-[10px] font-bold text-amber-800">
+                                Deducted
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-sm font-bold font-mono text-rose-700 shrink-0">
+                          {formatINR(row.amount)}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-700 break-words">
+                        <span className="text-slate-500">Site/Details:</span> {row.siteOrRemarks || '—'}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          {row.paidBy && (
+                            <span className="truncate">Paid by <strong className="text-slate-800">{row.paidBy}</strong></span>
+                          )}
+                          {row.foodAllowance && (
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 font-mono">
+                              <Utensils size={10} /> {formatINR(row.foodAmount)}
+                            </span>
+                          )}
+                          {row.petrolAllowance && (
+                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800 font-mono">
+                              <Fuel size={10} /> {formatINR(row.petrolAmount)}
+                            </span>
+                          )}
+                        </div>
+                        {row.sourceType === 'Direct Expense' && canModifyRecord(row.raw) ? (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditBillModal(row.raw)}
+                              className="h-8 w-8 flex items-center justify-center text-amber-600 hover:bg-amber-50 rounded-md border border-slate-200 cursor-pointer"
+                              title="Edit expense"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(row.raw)}
+                              className="h-8 w-8 flex items-center justify-center text-red-600 hover:bg-red-50 rounded-md border border-slate-200 cursor-pointer"
+                              title="Delete expense"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 shrink-0">Attendance Log</span>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <th className="px-3 py-2.5 whitespace-nowrap">Date</th>
@@ -1497,12 +1585,73 @@ export default function SubcontractorWorkspaceTab() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* 2. MONTHLY ADVANCE TAB */}
           {activeMonthlyTab === 'advance' && (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {monthlyAdvanceRows.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-slate-500">
+                    No sub-contractor advances recorded in Advance/Expense for {formatMonthTitle(selectedMonth)}.
+                  </div>
+                ) : (
+                  monthlyAdvanceRows.map((row) => (
+                    <div key={row.id} className="p-3.5 space-y-2 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 truncate">{row.subcontractorName}</div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-mono">
+                            <span>{formatDisplayDate(row.date)}</span>
+                            {row.transactionNo && <span>· {row.transactionNo}</span>}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-bold font-mono text-emerald-700">{formatINR(row.amount)}</div>
+                          {row.tdsAmount > 0 && (
+                            <div className="text-[10px] font-mono text-amber-700">TDS: {formatINR(row.tdsAmount)}</div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                        <span>Site: <strong className="text-slate-800">{row.siteName || '—'}</strong></span>
+                        <span>From: <strong className="text-slate-800">{row.paidFrom}</strong></span>
+                      </div>
+                      {row.remarks && row.remarks !== '—' && (
+                        <p className="text-[11px] text-slate-600 break-words">{row.remarks}</p>
+                      )}
+                      {row.raw && canModifyRecord(row.raw) && (
+                        <div className="flex items-center justify-end gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditPaymentModal(row.raw)}
+                            className="h-8 px-2.5 flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50/70 border border-amber-200 rounded-md cursor-pointer"
+                          >
+                            <Edit2 size={12} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteAdvExpTarget({
+                                id: row.entryId,
+                                label: `Advance ${row.transactionNo || ''} (${row.subcontractorName})`,
+                                amount: row.amount
+                              })
+                            }
+                            className="h-8 px-2.5 flex items-center gap-1 text-xs font-semibold text-red-700 bg-red-50/70 border border-red-200 rounded-md cursor-pointer"
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <th className="px-3 py-2.5 whitespace-nowrap">Date</th>
@@ -1580,12 +1729,96 @@ export default function SubcontractorWorkspaceTab() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* 3. MONTHLY BILLS TAB */}
           {activeMonthlyTab === 'bills' && (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {monthlyBillRows.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-slate-500">
+                    No sub-contractor bills entered for {formatMonthTitle(selectedMonth)}. Click <strong>Add Sub-Contractor Bill</strong> to record one.
+                  </div>
+                ) : (
+                  monthlyBillRows.map((bill) => {
+                    const canEdit = canModifyRecord(bill)
+                    return (
+                      <div key={bill.id} className="p-3.5 space-y-2 bg-white">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-bold text-slate-900 truncate">{bill.subcontractorName}</span>
+                              <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                                bill.status === 'Paid'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : bill.status === 'Approved'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}>
+                                {bill.status || 'Pending'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                              {formatDisplayDate(bill.date)}{bill.billNo ? ` · #${bill.billNo}` : ''}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-sm font-bold font-mono text-slate-900">{formatINR(bill.amount)}</div>
+                            {Number(bill.gstAmount) > 0 && (
+                              <div className="text-[10px] font-mono text-slate-500">incl. GST {formatINR(bill.gstAmount)}</div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-xs text-slate-700 break-words">
+                          <span className="font-medium">{bill.siteName || 'General'}</span>
+                          {(bill.description || bill.remarks) && (
+                            <span className="text-slate-500 block text-[11px]">{bill.description || bill.remarks}</span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+                          <span className="truncate">Paid by: <strong className="text-slate-800">{resolveBillPaidByDisplay(bill)}</strong></span>
+                          {canEdit && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {bill.status !== 'Paid' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkBillStatus(bill, 'Paid')}
+                                  className="h-8 px-2 flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md cursor-pointer"
+                                  title="Mark as Paid"
+                                >
+                                  <CheckCircle2 size={12} /> Paid
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => openEditBillModal(bill)}
+                                className="h-8 w-8 flex items-center justify-center text-amber-600 hover:bg-amber-50 rounded-md border border-slate-200 cursor-pointer"
+                                title="Edit Bill"
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(bill)}
+                                className="h-8 w-8 flex items-center justify-center text-red-600 hover:bg-red-50 rounded-md border border-slate-200 cursor-pointer"
+                                title="Delete Bill"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <th className="px-3 py-2.5 whitespace-nowrap">Date</th>
@@ -1691,6 +1924,7 @@ export default function SubcontractorWorkspaceTab() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* 4. MONTHLY PAYMENTS & RECONCILIATION TAB */}
@@ -1698,7 +1932,7 @@ export default function SubcontractorWorkspaceTab() {
             <div className="divide-y divide-slate-200">
               {/* Cumulative Site-Wise Settlement Ledger (multi-site safe!) */}
               {filteredSiteLedger.length > 0 && (
-                <div className="p-4 bg-white">
+                <div className="p-3 sm:p-4 bg-white">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <div>
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 font-heading">
@@ -1709,7 +1943,56 @@ export default function SubcontractorWorkspaceTab() {
                       </p>
                     </div>
                   </div>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <div className="md:hidden space-y-2.5">
+                    {filteredSiteLedger.map((sRow) => (
+                      <div key={sRow.key} className="rounded-xl border border-slate-200 p-3 space-y-2 bg-white">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-slate-900 truncate">{sRow.contractorName}</div>
+                            <div className="text-xs font-semibold text-blue-700 truncate">{sRow.siteName}</div>
+                          </div>
+                          <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+                            sRow.isSettled || (sRow.totalPayable > 0 && sRow.balance <= 0)
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}>
+                            {sRow.isSettled ? 'Settled' : sRow.balance <= 0 && sRow.totalPayable > 0 ? 'Cleared' : 'Open'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-[11px] bg-slate-50/70 rounded-lg p-2 border border-slate-100">
+                          <div>
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Wages+Bills</span>
+                            <span className="font-mono font-semibold text-slate-800">{formatINR(sRow.wages + sRow.billed)}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Adv + Paid</span>
+                            <span className="font-mono font-semibold text-blue-700">{formatINR(sRow.advances + sRow.netPaid)}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Balance</span>
+                            <span className={`font-mono font-bold ${sRow.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                              {formatINR(sRow.balance)}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openPaymentModal({
+                              subcontractorName: sRow.contractorName,
+                              siteName: sRow.siteName,
+                              grossAmount: sRow.balance > 0 ? sRow.balance : '',
+                              isSiteSettlement: sRow.balance > 0
+                            })
+                          }
+                          className="h-9 w-full rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer"
+                        >
+                          {sRow.balance > 0 ? `Settle Site (${formatINR(sRow.balance)})` : 'Record Payment'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-200">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -1778,11 +2061,37 @@ export default function SubcontractorWorkspaceTab() {
               )}
 
               {contractorLedgerSummary.length > 0 && (
-                <div className="p-4 bg-white">
+                <div className="p-3 sm:p-4 bg-white">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 font-heading mb-2.5">
                     Contractor-Wise Settlement Summary — {formatMonthTitle(selectedMonth)}
                   </h3>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <div className="md:hidden space-y-2.5">
+                    {contractorLedgerSummary.map((row) => (
+                      <div key={row.name} className="rounded-xl border border-slate-200 p-3 space-y-2 bg-white">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900 truncate">{row.name}</span>
+                          <span className={`text-sm font-bold font-mono shrink-0 ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                            Due: {formatINR(row.balance)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-[11px] bg-slate-50/70 rounded-lg p-2 border border-slate-100">
+                          <div>
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Wages+Bills</span>
+                            <span className="font-mono font-semibold text-slate-800">{formatINR(row.wages + row.billed)}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Expenses</span>
+                            <span className="font-mono font-semibold text-rose-700">{formatINR(row.expense)}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[9.5px] text-slate-500 uppercase">Adv+Paid</span>
+                            <span className="font-mono font-semibold text-blue-700">{formatINR(row.advance + row.paid)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-200">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -1823,7 +2132,86 @@ export default function SubcontractorWorkspaceTab() {
                 </div>
               )}
 
-              <div className="overflow-x-auto">
+              <div className="md:hidden divide-y divide-slate-100">
+                {monthlyPaymentRows.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-slate-500">
+                    No sub-contractor payments recorded for {formatMonthTitle(selectedMonth)}.
+                  </div>
+                ) : (
+                  monthlyPaymentRows.map((row) => (
+                    <div key={row.id} className="p-3.5 space-y-2 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-sm font-bold text-slate-900 truncate">{row.subcontractorName}</span>
+                            <span className={`inline-flex rounded border px-1.5 py-0.2 text-[10px] font-bold ${
+                              row.source === 'Direct Payment'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'
+                            }`}>
+                              {row.source}
+                            </span>
+                            {row.isSiteSettlement && (
+                              <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700">
+                                Settled
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                            {formatDisplayDate(row.date)} · {row.refNo}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-bold font-mono text-blue-700">{formatINR(row.amount)}</div>
+                          {row.tdsAmount > 0 && (
+                            <div className="text-[10px] font-mono text-amber-700">
+                              TDS: {formatINR(row.tdsAmount)} {row.tdsPercent > 0 ? `(${row.tdsPercent}%)` : ''}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                        <span>Site: <strong className="text-slate-800">{row.siteName || '—'}</strong></span>
+                        <span>By: <strong className="text-slate-800">{row.paidBy}</strong></span>
+                      </div>
+                      {row.remarks && row.remarks !== '—' && (
+                        <p className="text-[11px] text-slate-600 break-words">{row.remarks}</p>
+                      )}
+                      <div className="flex items-center justify-end gap-1.5 pt-1">
+                        {row.raw && canModifyRecord(row.raw) ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditPaymentModal(row.raw)}
+                              className="h-8 px-2.5 flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50/70 border border-amber-200 rounded-md cursor-pointer"
+                            >
+                              <Edit2 size={12} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteAdvExpTarget({
+                                  id: row.entryId,
+                                  label: `Payment ${row.refNo || ''} (${row.subcontractorName})`,
+                                  amount: row.amount
+                                })
+                              }
+                              className="h-8 px-2.5 flex items-center gap-1 text-xs font-semibold text-red-700 bg-red-50/70 border border-red-200 rounded-md cursor-pointer"
+                            >
+                              <Trash2 size={12} /> Delete
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Bill Tab</span>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -1940,7 +2328,7 @@ export default function SubcontractorWorkspaceTab() {
         title={editingBill ? 'Edit Sub-Contractor Entry' : (billForm.entryKind === 'expense' ? 'Add Sub-Contractor Expense' : 'Add Sub-Contractor Bill')}
         size="2xl"
       >
-        <form onSubmit={handleBillSubmit} className="p-5 sm:p-6 space-y-4 bg-white">
+        <form onSubmit={handleBillSubmit} className="p-4 sm:p-6 space-y-4 bg-white">
           {billError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700 flex items-center gap-2">
               <AlertCircle size={15} />
@@ -1967,7 +2355,7 @@ export default function SubcontractorWorkspaceTab() {
                     category: opt.id === 'expense' ? 'Sub-Contractor Expense' : 'Sub-Contractor Bill',
                     status: !editingBill ? (opt.id === 'expense' ? 'Paid' : 'Pending') : p.status
                   }))}
-                  className={`h-9 rounded-md border text-xs font-bold font-heading transition-all cursor-pointer ${
+                  className={`min-h-10 sm:h-9 px-2 py-1.5 rounded-md border text-xs font-bold font-heading transition-all cursor-pointer leading-tight ${
                     billForm.entryKind === opt.id
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -2182,19 +2570,19 @@ export default function SubcontractorWorkspaceTab() {
             </span>
           </div>
 
-          <div className="border-t border-slate-200 pt-4 flex items-center justify-end gap-2.5">
+          <div className="border-t border-slate-200 pt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               disabled={billSubmitting}
               onClick={() => setIsBillModalOpen(false)}
-              className="h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium cursor-pointer"
+              className="h-10 sm:h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={billSubmitting}
-              className="h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50"
+              className="h-10 sm:h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {billSubmitting ? 'Saving...' : (editingBill ? 'Save Changes' : 'Save Entry')}
             </button>
@@ -2209,7 +2597,7 @@ export default function SubcontractorWorkspaceTab() {
         title={editingPaymentEntry ? 'Edit Sub-Contractor Payment / Advance' : 'Record Sub-Contractor Payment / Advance'}
         size="2xl"
       >
-        <form onSubmit={handlePaymentSubmit} className="p-5 sm:p-6 space-y-4 bg-white">
+        <form onSubmit={handlePaymentSubmit} className="p-4 sm:p-6 space-y-4 bg-white">
           {paymentError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700 flex items-center gap-2">
               <AlertCircle size={15} />
@@ -2231,7 +2619,7 @@ export default function SubcontractorWorkspaceTab() {
                   key={opt.id}
                   type="button"
                   onClick={() => setPaymentForm((p) => ({ ...p, entryKind: opt.id }))}
-                  className={`h-9 rounded-md border text-xs font-bold font-heading transition-all cursor-pointer ${
+                  className={`min-h-10 sm:h-9 px-2 py-1.5 rounded-md border text-xs font-bold font-heading transition-all cursor-pointer leading-tight ${
                     paymentForm.entryKind === opt.id
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -2475,19 +2863,19 @@ export default function SubcontractorWorkspaceTab() {
             </div>
           </div>
 
-          <div className="border-t border-slate-200 pt-4 flex items-center justify-end gap-2.5">
+          <div className="border-t border-slate-200 pt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               disabled={paymentSubmitting}
               onClick={() => setIsPaymentModalOpen(false)}
-              className="h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium cursor-pointer"
+              className="h-10 sm:h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={paymentSubmitting}
-              className="h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50"
+              className="h-10 sm:h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {paymentSubmitting ? 'Saving...' : 'Save Payment & Post to Register'}
             </button>

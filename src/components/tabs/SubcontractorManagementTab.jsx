@@ -381,12 +381,12 @@ export default function SubcontractorManagementTab() {
   }, [subcontractors, legacyOrgNames])
 
   return (
-    <div className="flex flex-col h-full bg-white font-body p-4 sm:p-6 space-y-5">
+    <div className="flex flex-col h-full bg-white font-body p-3 sm:p-6 space-y-4 sm:space-y-5">
       {/* Top Header / Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white pb-3 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 font-heading tracking-tight">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 font-heading tracking-tight">
               Sub-Contractors Directory
             </h1>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 font-mono">
@@ -398,11 +398,11 @@ export default function SubcontractorManagementTab() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+            className="h-10 sm:h-9 w-full sm:w-auto px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
           >
             <Plus size={16} />
             <span>New Sub-Contractor</span>
@@ -628,7 +628,7 @@ export default function SubcontractorManagementTab() {
                             type="button"
                             title="Edit Sub-Contractor"
                             onClick={() => handleOpenEditModal(contractor)}
-                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                            className="h-9 w-9 sm:h-auto sm:w-auto sm:p-1.5 flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
                           >
                             <Edit2 size={14} />
                           </button>
@@ -636,7 +636,7 @@ export default function SubcontractorManagementTab() {
                             type="button"
                             title="Delete Sub-Contractor"
                             onClick={() => setDeleteConfirmTarget(contractor)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                            className="h-9 w-9 sm:h-auto sm:w-auto sm:p-1.5 flex items-center justify-center text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -815,7 +815,7 @@ export default function SubcontractorManagementTab() {
         title={editingContractor ? 'Edit Sub-Contractor' : 'New Sub-Contractor'}
         size="3xl"
       >
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 bg-white">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 bg-white">
           {formErrors.submit && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700 flex items-center gap-2">
               <AlertCircle size={15} />
@@ -911,7 +911,8 @@ export default function SubcontractorManagementTab() {
                   Mobile Number
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
                   value={formData.mobile}
                   onChange={(e) => handleInputChange('mobile', e.target.value)}
                   placeholder="e.g. 9876543210"
@@ -955,9 +956,9 @@ export default function SubcontractorManagementTab() {
                 <Users size={14} className="text-blue-600" />
                 <span>Firm Employees / Workers ({(formData.workers || []).length})</span>
               </h4>
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <div className="sm:col-span-5">
+              <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-12 gap-2">
+                  <div className="col-span-2 sm:col-span-5">
                     <input
                       type="text"
                       value={workerDraft.name}
@@ -972,16 +973,17 @@ export default function SubcontractorManagementTab() {
                       className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 font-body outline-none"
                     />
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="col-span-1 sm:col-span-3">
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="tel"
                       value={workerDraft.mobile}
                       onChange={(e) => setWorkerDraft((p) => ({ ...p, mobile: e.target.value }))}
                       placeholder="Mobile (optional)"
                       className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm font-mono focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 outline-none"
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="col-span-1 sm:col-span-2">
                     <input
                       type="text"
                       value={workerDraft.trade}
@@ -990,14 +992,14 @@ export default function SubcontractorManagementTab() {
                       className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 font-body outline-none"
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="col-span-2 sm:col-span-2">
                     <button
                       type="button"
                       onClick={handleAddWorker}
                       className="h-9 w-full rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-heading flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Plus size={14} />
-                      Add
+                      Add Worker
                     </button>
                   </div>
                 </div>
@@ -1098,6 +1100,7 @@ export default function SubcontractorManagementTab() {
                 </label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step="1"
                   value={formData.dailyRate}
@@ -1116,6 +1119,7 @@ export default function SubcontractorManagementTab() {
                 </label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   max={100}
                   step="0.1"
@@ -1131,7 +1135,7 @@ export default function SubcontractorManagementTab() {
             </div>
 
             {/* Site-Specific Rate Overrides */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+            <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-slate-800 font-body">
                   Site-Wise Daily Rate Overrides (Optional)
@@ -1141,8 +1145,8 @@ export default function SubcontractorManagementTab() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <div className="sm:col-span-6">
+              <div className="grid grid-cols-12 gap-2">
+                <div className="col-span-12 sm:col-span-6">
                   <input
                     type="text"
                     list="subcontractor-mgmt-site-list"
@@ -1157,9 +1161,10 @@ export default function SubcontractorManagementTab() {
                     ))}
                   </datalist>
                 </div>
-                <div className="sm:col-span-4">
+                <div className="col-span-8 sm:col-span-4">
                   <input
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     step="1"
                     value={siteRateDraft.dailyRate}
@@ -1168,7 +1173,7 @@ export default function SubcontractorManagementTab() {
                     className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm font-mono focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 outline-none"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-4 sm:col-span-2">
                   <button
                     type="button"
                     onClick={handleAddSiteRate}
@@ -1360,19 +1365,19 @@ export default function SubcontractorManagementTab() {
           </div>
 
           {/* Modal Footer Buttons */}
-          <div className="border-t border-slate-200 pt-4 flex items-center justify-end gap-2.5">
+          <div className="sticky bottom-0 z-10 bg-white border-t border-slate-200 -mx-4 px-4 py-3 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-2.5">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => setIsModalOpen(false)}
-              className="h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium transition-colors cursor-pointer"
+              className="h-10 sm:h-9 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-sm font-medium transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
+              className="h-10 sm:h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

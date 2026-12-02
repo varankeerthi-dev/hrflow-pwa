@@ -504,11 +504,11 @@ export default function SubcontractorLedgerExportView({
   }
 
   return (
-    <div className="flex flex-col lg:flex-row h-full bg-white overflow-hidden">
+    <div className="flex flex-col lg:flex-row h-full bg-white overflow-y-auto lg:overflow-hidden">
       <style>{`@media print { @page { size: A4 portrait; margin: 8mm; } }`}</style>
 
       {/* LEFT PANEL: React Filters, Split Section Checkmarks, Download A4 PDF */}
-      <aside className="no-print w-full lg:w-[320px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white p-4 space-y-4 overflow-y-auto font-body">
+      <aside className="no-print w-full lg:w-[320px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white p-3.5 sm:p-4 space-y-3.5 sm:space-y-4 lg:overflow-y-auto font-body">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2">
             <Filter size={15} className="text-slate-900" />
@@ -712,7 +712,11 @@ export default function SubcontractorLedgerExportView({
       </aside>
 
       {/* RIGHT PANE: STRICT ROBOTO + MONOCHROME BLACK A4 PORTRAIT SHEET */}
-      <div className="flex-1 bg-slate-100 p-4 sm:p-6 overflow-auto relative">
+      <div className="flex-1 bg-slate-100 p-3 sm:p-6 overflow-x-auto lg:overflow-auto relative">
+        <div className="no-print lg:hidden mb-2 flex items-center justify-between text-[11px] font-medium text-slate-600 px-1">
+          <span>A4 Portrait Print Preview</span>
+          <span>Swipe sideways to view full width →</span>
+        </div>
         {printingState && (
           <div className="no-print sticky top-3 z-30 mx-auto mb-3 w-fit rounded-full border border-slate-900 bg-black px-4 py-1.5 text-white shadow-lg flex items-center gap-2.5 text-xs font-semibold animate-in fade-in duration-150">
             <Loader2 size={13} className="animate-spin" />

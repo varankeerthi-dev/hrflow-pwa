@@ -58,11 +58,11 @@ export default function Modal({ isOpen, onClose, title, children, size = 'xl' })
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6">
+    <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-6">
       <div className="absolute inset-0" aria-hidden="true" onClick={onClose}></div>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`relative bg-white text-slate-900 border border-slate-200/90 rounded-2xl shadow-2xl w-full ${maxW} max-h-[95vh] overflow-hidden flex flex-col z-10`}>
-        <div className="flex items-center justify-between px-5 py-3.5 sm:px-6 sm:py-4 border-b border-slate-200 shrink-0 bg-white">
-          <h3 id={titleId} className="text-base sm:text-lg font-bold text-slate-900 font-heading">{title}</h3>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`relative bg-white text-slate-900 border border-slate-200/90 rounded-2xl shadow-2xl w-full ${maxW} max-h-[92dvh] sm:max-h-[95vh] overflow-hidden flex flex-col z-10`}>
+        <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 shrink-0 bg-white">
+          <h3 id={titleId} className="text-sm sm:text-lg font-bold text-slate-900 font-heading leading-snug">{title}</h3>
           <button
             type="button"
             onClick={onClose}

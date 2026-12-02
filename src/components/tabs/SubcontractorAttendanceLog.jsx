@@ -750,9 +750,9 @@ export default function SubcontractorAttendanceLog({
   return (
     <div className="flex flex-col h-full gap-3 bg-white font-body">
       {/* Top Bar: Date Selector & Summary */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center bg-slate-50 rounded-lg p-1 border border-slate-200">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center justify-between bg-slate-50 rounded-lg p-1 border border-slate-200 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
@@ -760,7 +760,7 @@ export default function SubcontractorAttendanceLog({
                 nd.setDate(nd.getDate() - 1)
                 changeDate(formatDateForInput(nd))
               }}
-              className="p-1.5 hover:bg-white hover:shadow-xs rounded-md text-slate-600 transition-all"
+              className="h-9 w-9 flex items-center justify-center hover:bg-white hover:shadow-xs rounded-md text-slate-600 transition-all cursor-pointer"
               aria-label="Previous day"
             >
               <ChevronLeft size={16} />
@@ -779,7 +779,7 @@ export default function SubcontractorAttendanceLog({
               customInput={
                 <button
                   type="button"
-                  className="font-semibold text-sm text-slate-800 h-8 flex items-center px-3 cursor-pointer hover:bg-white hover:shadow-xs rounded-md transition-all"
+                  className="font-semibold text-sm text-slate-800 h-9 flex-1 sm:flex-initial flex items-center justify-center px-3 cursor-pointer hover:bg-white hover:shadow-xs rounded-md transition-all"
                 >
                   {format(parseISO(selectedDate), 'dd MMM yyyy')}
                 </button>
@@ -795,7 +795,7 @@ export default function SubcontractorAttendanceLog({
                 if (!isFutureDate(nextStr)) changeDate(nextStr)
               }}
               disabled={selectedDate >= todayDateStr}
-              className="p-1.5 hover:bg-white hover:shadow-xs rounded-md text-slate-600 transition-all disabled:opacity-35 disabled:cursor-not-allowed"
+              className="h-9 w-9 flex items-center justify-center hover:bg-white hover:shadow-xs rounded-md text-slate-600 transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Next day"
             >
               <ChevronRight size={16} />
@@ -803,7 +803,7 @@ export default function SubcontractorAttendanceLog({
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between sm:justify-start gap-2">
               <span className="text-sm font-bold text-blue-700 font-heading">
                 {format(parseISO(selectedDate), 'EEEE')}
               </span>
@@ -811,79 +811,83 @@ export default function SubcontractorAttendanceLog({
                 Active Only ({activeSubcontractors.length + unprofiledLegacyOptions.length})
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 hidden sm:block">
               Company entries record manpower count; Individual entries record worker name directly
             </p>
           </div>
         </div>
 
         {/* Summary KPI Chips + Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-center">
-            <span className="block text-[9.5px] font-semibold uppercase text-slate-500">Present</span>
-            <span className="text-xs font-bold font-mono text-slate-900">{summaryStats.totalEntries}</span>
-          </div>
-          {summaryStats.absentCount > 0 && (
-            <div className="rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1 text-center">
-              <span className="block text-[9.5px] font-semibold uppercase text-red-700">Absent</span>
-              <span className="text-xs font-bold font-mono text-red-700">{summaryStats.absentCount}</span>
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+          <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-center">
+              <span className="block text-[9px] sm:text-[9.5px] font-semibold uppercase text-slate-500">Present</span>
+              <span className="text-xs font-bold font-mono text-slate-900">{summaryStats.totalEntries}</span>
             </div>
-          )}
-          <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 py-1 text-center">
-            <span className="block text-[9.5px] font-semibold uppercase text-blue-700">Manpower</span>
-            <span className="text-xs font-bold font-mono text-blue-800">{summaryStats.totalManpower}</span>
-          </div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-2.5 py-1 text-center">
-            <span className="block text-[9.5px] font-semibold uppercase text-amber-700">Food</span>
-            <span className="text-xs font-bold font-mono text-amber-800">{formatINR(summaryStats.totalFood)}</span>
-          </div>
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-2.5 py-1 text-center">
-            <span className="block text-[9.5px] font-semibold uppercase text-emerald-700">Petrol</span>
-            <span className="text-xs font-bold font-mono text-emerald-800">{formatINR(summaryStats.totalPetrol)}</span>
+            {summaryStats.absentCount > 0 && (
+              <div className="rounded-lg border border-red-200 bg-red-50/70 px-2 py-1 text-center">
+                <span className="block text-[9px] sm:text-[9.5px] font-semibold uppercase text-red-700">Absent</span>
+                <span className="text-xs font-bold font-mono text-red-700">{summaryStats.absentCount}</span>
+              </div>
+            )}
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-2 py-1 text-center">
+              <span className="block text-[9px] sm:text-[9.5px] font-semibold uppercase text-blue-700">MP</span>
+              <span className="text-xs font-bold font-mono text-blue-800">{summaryStats.totalManpower}</span>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-2 py-1 text-center">
+              <span className="block text-[9px] sm:text-[9.5px] font-semibold uppercase text-amber-700">Food</span>
+              <span className="text-xs font-bold font-mono text-amber-800 truncate block">{formatINR(summaryStats.totalFood)}</span>
+            </div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-2 py-1 text-center">
+              <span className="block text-[9px] sm:text-[9.5px] font-semibold uppercase text-emerald-700">Petrol</span>
+              <span className="text-xs font-bold font-mono text-emerald-800 truncate block">{formatINR(summaryStats.totalPetrol)}</span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openBulkModal}
-            disabled={isSelectedFutureDate || (activeSubcontractors.length === 0 && unprofiledLegacyOptions.length === 0)}
-            title="Select multiple individuals/firms for one site with shared In/Out Time"
-            className="h-9 px-3 rounded-md border border-blue-200 bg-blue-50/60 hover:bg-blue-100/70 text-blue-700 text-xs font-bold font-heading flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Users size={14} />
-            <span>Bulk Add Site</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleAddRow}
-            disabled={isSelectedFutureDate}
-            className="h-9 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold font-heading flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Plus size={14} />
-            <span>Add Row</span>
-          </button>
-
-          {existingIdsForDate.length > 0 && (
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowResetConfirm(true)}
-              disabled={saving || isSelectedFutureDate}
-              className="h-9 px-3 rounded-md border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              onClick={openBulkModal}
+              disabled={isSelectedFutureDate || (activeSubcontractors.length === 0 && unprofiledLegacyOptions.length === 0)}
+              title="Select multiple individuals/firms for one site with shared In/Out Time"
+              className="h-9 px-3 rounded-md border border-blue-200 bg-blue-50/60 hover:bg-blue-100/70 text-blue-700 text-xs font-bold font-heading flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Trash2 size={13} />
-              <span>Reset</span>
+              <Users size={14} />
+              <span>Bulk Add Site</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || isSelectedFutureDate}
-            className="h-9 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold font-heading shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:opacity-50"
-          >
-            {saving ? <Spinner size="sm" /> : <Check size={14} />}
-            <span>{saving ? 'Saving...' : 'Save Logs'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleAddRow}
+              disabled={isSelectedFutureDate}
+              className="h-9 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold font-heading flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Plus size={14} />
+              <span>Add Row</span>
+            </button>
+
+            {existingIdsForDate.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(true)}
+                disabled={saving || isSelectedFutureDate}
+                className="col-span-2 sm:col-span-1 h-9 px-3 rounded-md border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 size={13} />
+                <span>Reset</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving || isSelectedFutureDate}
+              className="hidden md:flex h-9 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold font-heading shadow-sm items-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+            >
+              {saving ? <Spinner size="sm" /> : <Check size={14} />}
+              <span>{saving ? 'Saving...' : 'Save Logs'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -912,7 +916,7 @@ export default function SubcontractorAttendanceLog({
       ) : (
         <>
           {/* Mobile Card Layout */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden space-y-3 pb-20">
             {rows.map((row, idx) => {
               const profile = subcontractorById.get(row.subcontractorId)
               const hasContractor = Boolean(row.subcontractorId || row.subcontractorName?.trim())
@@ -944,7 +948,7 @@ export default function SubcontractorAttendanceLog({
                     <button
                       type="button"
                       onClick={() => handleRemoveRow(row.id)}
-                      className="mt-6 p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md"
+                      className="mt-6 h-9 w-9 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md shrink-0 cursor-pointer"
                       title="Remove row"
                     >
                       <Trash2 size={15} />
@@ -1051,13 +1055,13 @@ export default function SubcontractorAttendanceLog({
                   </div>
 
                   {hasContractor && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       {['Present', 'Half-Day', 'Absent'].map((st) => (
                         <button
                           key={st}
                           type="button"
                           onClick={() => updateRow(row.id, 'status', st)}
-                          className={`flex-1 h-8 rounded-md border text-xs font-bold cursor-pointer ${
+                          className={`h-9 rounded-md border text-xs font-bold cursor-pointer ${
                             (row.status || 'Present') === st
                               ? st === 'Absent'
                                 ? 'bg-red-600 text-white border-red-600'
@@ -1073,29 +1077,30 @@ export default function SubcontractorAttendanceLog({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold uppercase text-slate-500">OT:</span>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase text-slate-500 mb-1">OT (HH:MM)</span>
                       <input
                         type="text"
                         disabled={isRowDisabled}
                         placeholder="00:00"
                         value={row.otHours && row.otHours !== '00:00' ? row.otHours : ''}
                         onChange={(e) => updateRow(row.id, 'otHours', e.target.value)}
-                        className="h-7 w-16 rounded border border-slate-200 bg-white px-2 text-center text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
+                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-center text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
                       />
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold uppercase text-slate-500">Rate/Day:</span>
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Rate / Day (₹)</span>
                       <input
                         type="number"
+                        inputMode="decimal"
                         min={0}
                         step="1"
                         disabled={isRowDisabled}
                         placeholder="₹ 0"
                         value={row.dailyRate}
                         onChange={(e) => updateRow(row.id, 'dailyRate', e.target.value)}
-                        className="h-7 w-20 rounded border border-slate-200 bg-white px-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
+                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-right text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
                       />
                     </div>
                   </div>
@@ -1153,12 +1158,12 @@ export default function SubcontractorAttendanceLog({
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 bg-white p-2 space-y-1.5">
+                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
                       <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={row.petrolAllowance}
-                          disabled={!hasContractor}
+                          disabled={isRowDisabled}
                           onChange={(e) => updateRow(row.id, 'petrolAllowance', e.target.checked)}
                           className="h-4 w-4 rounded border-slate-300 text-blue-600"
                         />
@@ -1168,18 +1173,51 @@ export default function SubcontractorAttendanceLog({
                       {row.petrolAllowance && (
                         <input
                           type="number"
+                          inputMode="decimal"
                           min={0}
+                          disabled={isRowDisabled}
                           placeholder="₹ Petrol amt"
                           value={row.petrolAllowanceAmount}
                           onChange={(e) => updateRow(row.id, 'petrolAllowanceAmount', e.target.value)}
-                          className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs font-mono text-slate-800 outline-none focus:border-blue-600"
+                          className="h-9 w-full rounded border border-slate-200 bg-white px-2 text-xs font-mono text-slate-800 outline-none focus:border-blue-600 disabled:opacity-50"
                         />
                       )}
                     </div>
                   </div>
+                  {(row.foodAllowance || row.petrolAllowance) && !isAbsent && (
+                    <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer rounded-lg border border-amber-200 bg-amber-50/40 px-2.5 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(row.deductAllowancesFromPayable)}
+                        disabled={isRowDisabled}
+                        onChange={(e) => updateRow(row.id, 'deductAllowancesFromPayable', e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                      />
+                      <span className="font-medium">Deduct Food/Petrol allowance from Total Payable</span>
+                    </label>
+                  )}
                 </div>
               )
             })}
+
+            {/* Mobile Sticky Save Bar */}
+            <div className="sticky bottom-2 z-30 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-sm p-3 shadow-lg">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 text-xs text-slate-600">
+                  <span className="font-bold text-slate-900">{summaryStats.totalEntries}</span> Present ·{' '}
+                  <span className="font-bold text-blue-700">{summaryStats.totalManpower}</span> MP
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving || isSelectedFutureDate}
+                  className="h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold font-heading shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                >
+                  {saving ? <Spinner size="sm" /> : <Check size={14} />}
+                  <span>{saving ? 'Saving...' : 'Save Logs'}</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Desktop Table Layout matching Attendance format */}
@@ -1670,10 +1708,10 @@ export default function SubcontractorAttendanceLog({
           title={`Bulk Add Sub-Contractors for ${format(parseISO(selectedDate), 'dd MMM yyyy')}`}
           size="lg"
         >
-          <div className="p-5 sm:p-6 space-y-4 bg-white">
+          <div className="p-4 sm:p-6 space-y-4 bg-white">
             {/* Shared Site & Shift Timings */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
-              <div className="sm:col-span-5">
+            <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+              <div className="col-span-2 sm:col-span-5">
                 <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
                   Site / Remarks
                 </label>
@@ -1686,7 +1724,7 @@ export default function SubcontractorAttendanceLog({
                 />
               </div>
 
-              <div className="sm:col-span-3 relative">
+              <div className="col-span-1 sm:col-span-3 relative">
                 <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
                   Shared In Time
                 </label>
@@ -1709,7 +1747,7 @@ export default function SubcontractorAttendanceLog({
                 )}
               </div>
 
-              <div className="sm:col-span-3 relative">
+              <div className="col-span-1 sm:col-span-3 relative">
                 <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
                   Shared Out Time
                 </label>
@@ -1733,15 +1771,15 @@ export default function SubcontractorAttendanceLog({
                 )}
               </div>
 
-              <div className="sm:col-span-1 flex flex-col justify-end pb-1">
-                <span className="text-[10px] font-semibold uppercase text-slate-500">OT</span>
+              <div className="col-span-2 sm:col-span-1 flex sm:flex-col items-center sm:items-start justify-between sm:justify-end sm:pb-1">
+                <span className="text-[10px] font-semibold uppercase text-slate-500">Calc. OT</span>
                 <span className="text-xs font-mono font-bold text-slate-900">
                   {formatDayOt(calcOT(bulkForm.inTime, bulkForm.outTime, selectedDate, selectedDate, 8))}
                 </span>
               </div>
 
               {/* Optional shared Food / Petrol */}
-              <div className="sm:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+              <div className="col-span-2 sm:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 cursor-pointer shrink-0">
                     <input
@@ -1843,7 +1881,7 @@ export default function SubcontractorAttendanceLog({
                 </div>
               </div>
 
-              <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+              <div className="max-h-[38vh] sm:max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
                 {filteredBulkOptions.length === 0 ? (
                   <p className="p-4 text-center text-xs text-slate-500">
                     No matching active sub-contractors found.
@@ -1911,11 +1949,11 @@ export default function SubcontractorAttendanceLog({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-slate-200">
               <span className="text-xs font-medium text-slate-600">
                 Selected: <strong className="font-mono text-slate-900">{bulkSelectedKeys.length}</strong>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowBulkModal(false)}
