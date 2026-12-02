@@ -52,6 +52,10 @@ function formatOtLabel(otStr) {
   return mins >= 30 ? otStr : '—'
 }
 
+function isAbsentSubLog(l) {
+  return l?.status === 'Absent' || Boolean(l?.isAbsent)
+}
+
 function SubcontractorCalendarDayButton({ day, modifiers, className, ...props }) {
   const dailyStats = useContext(SubCalStatsContext)
   const d = day?.date
@@ -60,13 +64,14 @@ function SubcontractorCalendarDayButton({ day, modifiers, className, ...props })
     : ''
   const stat = dateKey && dailyStats ? dailyStats.get(dateKey) : null
   const manpower = stat?.manpower || 0
+  const absentCount = stat?.absentCount || 0
   const count = stat?.count || 0
   const isSelected = Boolean(modifiers?.selected)
   const isToday = Boolean(modifiers?.today)
   const isOutside = Boolean(modifiers?.outside)
 
   const titleText = d
-    ? `${format(d, 'dd MMM yyyy')}${count > 0 ? ` — ${count} entr${count === 1 ? 'y' : 'ies'} (${manpower} manpower)` : ' — No logs'}`
+    ? `${format(d, 'dd MMM yyyy')}${count > 0 ? ` — ${count} entr${count === 1 ? 'y' : 'ies'} (${manpower} manpower${absentCount > 0 ? `, ${absentCount} absent` : ''})` : ' — No logs'}`
     : undefined
 
   return (
@@ -78,6 +83,8 @@ function SubcontractorCalendarDayButton({ day, modifiers, className, ...props })
       className={`relative !aspect-auto h-12 min-h-[48px] min-w-[44px] w-full flex flex-col items-center justify-center gap-1 py-1 px-0.5 rounded-lg border transition-colors ${
         isSelected
           ? `border-blue-600 ${isToday ? 'ring-2 ring-blue-300 ring-inset' : ''}`
+          : count > 0 && manpower === 0 && absentCount > 0
+            ? `border-rose-200/80 bg-rose-50/45 hover:bg-rose-50 ${isToday ? 'ring-2 ring-blue-600 ring-inset' : ''}`
           : count > 0
             ? `border-blue-200/80 bg-blue-50/45 hover:bg-blue-50 ${isToday ? 'ring-2 ring-blue-600 ring-inset' : ''}`
             : isToday
@@ -108,10 +115,10 @@ function SubcontractorCalendarDayButton({ day, modifiers, className, ...props })
       {count > 0 ? (
         <span
           className={`text-[10px] font-body tabular-nums font-bold leading-tight truncate max-w-full ${
-            isSelected ? 'text-white/95' : 'text-blue-700'
+            isSelected ? 'text-white/95' : (manpower === 0 && absentCount > 0 ? 'text-rose-700' : 'text-blue-700')
           }`}
         >
-          {manpower} MP
+          {manpower > 0 ? `${manpower} MP${absentCount > 0 ? ` · ${absentCount}A` : ''}` : `${absentCount} Absent`}
         </span>
       ) : (
         <span className="h-[12px]" aria-hidden="true" />
@@ -226,6 +233,7 @@ export default function SubcontractorAttendanceReportTab() {
           dateKey,
           label: formatDateLabel(dateKey, 'EEE, dd MMM yyyy'),
           manpower: 0,
+          absentCount: 0,
           foodTotal: 0,
           petrolTotal: 0,
           items: []
@@ -234,10 +242,12 @@ export default function SubcontractorAttendanceReportTab() {
         groups.push(g)
       }
       const g = map.get(dateKey)
-      const mp = l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1
+      const absent = isAbsentSubLog(l)
+      const mp = absent ? 0 : (l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
       g.manpower += mp
-      g.foodTotal += l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0
-      g.petrolTotal += l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0
+      if (absent) g.absentCount += 1
+      g.foodTotal += absent ? 0 : (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0)
+      g.petrolTotal += absent ? 0 : (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
       g.items.push(l)
     })
     return groups
@@ -253,6 +263,7 @@ export default function SubcontractorAttendanceReportTab() {
           name,
           contractorType: l.contractorType === 'company' ? 'company' : 'individual',
           dates: new Set(),
+          absentDates: new Set(),
           entries: 0,
           manpowerDays: 0,
           foodTotal: 0,
@@ -260,14 +271,18 @@ export default function SubcontractorAttendanceReportTab() {
         })
       }
       const rec = map.get(name)
-      if (l.date) rec.dates.add(l.date)
+      const absent = isAbsentSubLog(l)
+      if (l.date) {
+        if (absent) rec.absentDates.add(l.date)
+        else rec.dates.add(l.date)
+      }
       rec.entries += 1
-      rec.manpowerDays += l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1
-      rec.foodTotal += l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0
-      rec.petrolTotal += l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0
+      rec.manpowerDays += absent ? 0 : (l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
+      rec.foodTotal += absent ? 0 : (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0)
+      rec.petrolTotal += absent ? 0 : (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
     })
     return Array.from(map.values())
-      .map((r) => ({ ...r, daysWorked: r.dates.size, totalAllowance: r.foodTotal + r.petrolTotal }))
+      .map((r) => ({ ...r, daysWorked: r.dates.size, absentDays: r.absentDates.size, totalAllowance: r.foodTotal + r.petrolTotal }))
       .sort((a, b) => b.manpowerDays - a.manpowerDays || a.name.localeCompare(b.name))
   }, [rangeFilteredLogs])
 
@@ -275,18 +290,22 @@ export default function SubcontractorAttendanceReportTab() {
   const rangeTotals = useMemo(() => {
     const uniqueDates = new Set()
     let totalManpower = 0
+    let totalAbsent = 0
     let totalFood = 0
     let totalPetrol = 0
     rangeFilteredLogs.forEach((l) => {
-      if (l.date) uniqueDates.add(l.date)
-      totalManpower += l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1
-      totalFood += l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0
-      totalPetrol += l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0
+      const absent = isAbsentSubLog(l)
+      if (l.date && !absent) uniqueDates.add(l.date)
+      if (absent) totalAbsent += 1
+      totalManpower += absent ? 0 : (l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
+      totalFood += absent ? 0 : (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0)
+      totalPetrol += absent ? 0 : (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
     })
     return {
       daysLogged: uniqueDates.size,
       entries: rangeFilteredLogs.length,
       totalManpower,
+      totalAbsent,
       totalFood,
       totalPetrol,
       totalAllowance: totalFood + totalPetrol
@@ -306,13 +325,15 @@ export default function SubcontractorAttendanceReportTab() {
       .forEach((l) => {
         const key = String(l.date).slice(0, 10)
         if (!map.has(key)) {
-          map.set(key, { count: 0, manpower: 0, food: 0, petrol: 0, items: [] })
+          map.set(key, { count: 0, manpower: 0, absentCount: 0, food: 0, petrol: 0, items: [] })
         }
         const bucket = map.get(key)
+        const absent = isAbsentSubLog(l)
         bucket.count += 1
-        bucket.manpower += l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1
-        bucket.food += l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0
-        bucket.petrol += l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0
+        if (absent) bucket.absentCount += 1
+        bucket.manpower += absent ? 0 : (l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
+        bucket.food += absent ? 0 : (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0)
+        bucket.petrol += absent ? 0 : (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
         bucket.items.push(l)
       })
     return map
@@ -323,7 +344,7 @@ export default function SubcontractorAttendanceReportTab() {
     let manpower = 0
     let allowance = 0
     calendarDailyStats.forEach((s) => {
-      if (s.count > 0) days += 1
+      if (s.manpower > 0) days += 1
       manpower += s.manpower
       allowance += s.food + s.petrol
     })
@@ -338,27 +359,29 @@ export default function SubcontractorAttendanceReportTab() {
   }, [calendarSelectedDate])
 
   const selectedDayLogs = useMemo(() => {
-    return calendarDailyStats.get(selectedCalendarDateKey) || { count: 0, manpower: 0, food: 0, petrol: 0, items: [] }
+    return calendarDailyStats.get(selectedCalendarDateKey) || { count: 0, manpower: 0, absentCount: 0, food: 0, petrol: 0, items: [] }
   }, [calendarDailyStats, selectedCalendarDateKey])
 
   const handleExportCSV = () => {
     if (rangeFilteredLogs.length === 0) return
-    const header = ['Date', 'Sub-Contractor', 'Type', 'Manpower', 'Workers', 'In Time', 'Out Time', 'OT', 'Site / Remarks', 'Food Allowance', 'Petrol Allowance']
+    const header = ['Date', 'Sub-Contractor', 'Type', 'Status', 'Manpower', 'Workers', 'In Time', 'Out Time', 'OT', 'Site / Remarks', 'Food Allowance', 'Petrol Allowance']
     const csvRows = [
       header.join(','),
       ...rangeFilteredLogs.map((l) => {
+        const absent = isAbsentSubLog(l)
         const cells = [
           l.date || '',
           l.subcontractorName || '',
           l.contractorType === 'company' ? 'Company' : 'Individual',
-          l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1,
-          Array.isArray(l.selectedWorkers) ? l.selectedWorkers.join('; ') : '',
-          formatTimeDisplay(l.inTime) || '',
-          formatTimeDisplay(l.outTime) || '',
-          formatOtLabel(l.otHours),
+          absent ? 'Absent' : (l.status || 'Present'),
+          absent ? 0 : (l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1),
+          absent ? '' : (Array.isArray(l.selectedWorkers) ? l.selectedWorkers.join('; ') : ''),
+          absent ? '' : (formatTimeDisplay(l.inTime) || ''),
+          absent ? '' : (formatTimeDisplay(l.outTime) || ''),
+          absent ? '' : formatOtLabel(l.otHours),
           l.remarks || '',
-          l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0,
-          l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0
+          absent ? 0 : (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0),
+          absent ? 0 : (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
         ]
         return cells.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')
       })
@@ -591,6 +614,7 @@ export default function SubcontractorAttendanceReportTab() {
                       <th className="px-3 py-2">Sub-Contractor</th>
                       <th className="px-3 py-2">Type</th>
                       <th className="px-3 py-2 text-right">Days Present</th>
+                      <th className="px-3 py-2 text-right">Absent</th>
                       <th className="px-3 py-2 text-right">Manpower-Days</th>
                       <th className="px-3 py-2 text-right">Food</th>
                       <th className="px-3 py-2 text-right">Petrol</th>
@@ -611,6 +635,7 @@ export default function SubcontractorAttendanceReportTab() {
                           </span>
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">{c.daysWorked}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-rose-700">{c.absentDays || 0}</td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">{c.manpowerDays}</td>
                         <td className="px-3 py-2 text-right font-mono text-amber-700">{formatINR(c.foodTotal)}</td>
                         <td className="px-3 py-2 text-right font-mono text-emerald-700">{formatINR(c.petrolTotal)}</td>
@@ -672,10 +697,12 @@ export default function SubcontractorAttendanceReportTab() {
 
                         {group.items.map((l) => {
                           const isCompany = l.contractorType === 'company'
-                          const mp = isCompany ? Math.max(1, Number(l.manpowerCount || 1)) : 1
+                          const absent = isAbsentSubLog(l)
+                          const halfDay = l.status === 'Half-Day'
+                          const mp = absent ? 0 : (isCompany ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
                           const workers = Array.isArray(l.selectedWorkers) ? l.selectedWorkers : []
                           return (
-                            <tr key={l.id} className="border-b border-slate-100 hover:bg-slate-50/70 bg-white">
+                            <tr key={l.id} className={`border-b border-slate-100 hover:bg-slate-50/70 ${absent ? 'bg-rose-50/35' : 'bg-white'}`}>
                               <td className="px-3 py-2">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="font-semibold text-slate-900">{l.subcontractorName || '—'}</span>
@@ -687,8 +714,18 @@ export default function SubcontractorAttendanceReportTab() {
                                     {isCompany ? <Building2 size={9} /> : <User size={9} />}
                                     {isCompany ? 'Firm' : 'Indiv.'}
                                   </span>
+                                  {absent && (
+                                    <span className="inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200">
+                                      Absent
+                                    </span>
+                                  )}
+                                  {!absent && halfDay && (
+                                    <span className="inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-bold border bg-amber-50 text-amber-700 border-amber-200">
+                                      Half-Day
+                                    </span>
+                                  )}
                                 </div>
-                                {workers.length > 0 && (
+                                {!absent && workers.length > 0 && (
                                   <div className="flex flex-wrap gap-1 mt-1">
                                     {workers.map((w) => (
                                       <span key={w} className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[10px] text-slate-700">
@@ -698,26 +735,26 @@ export default function SubcontractorAttendanceReportTab() {
                                   </div>
                                 )}
                               </td>
-                              <td className="px-2.5 py-2 text-center font-mono font-bold text-blue-700">
+                              <td className={`px-2.5 py-2 text-center font-mono font-bold ${absent ? 'text-rose-600' : 'text-blue-700'}`}>
                                 {mp}
                               </td>
                               <td className="px-2.5 py-2 text-center font-mono text-slate-700 whitespace-nowrap">
-                                {l.inTime ? formatTimeDisplay(l.inTime) : '—'}
+                                {!absent && l.inTime ? formatTimeDisplay(l.inTime) : '—'}
                               </td>
                               <td className="px-2.5 py-2 text-center font-mono text-slate-700 whitespace-nowrap">
-                                {l.outTime ? formatTimeDisplay(l.outTime) : '—'}
+                                {!absent && l.outTime ? formatTimeDisplay(l.outTime) : '—'}
                               </td>
                               <td className="px-2.5 py-2 text-center font-mono font-semibold text-slate-800 whitespace-nowrap">
-                                {formatOtLabel(l.otHours)}
+                                {absent ? '—' : formatOtLabel(l.otHours)}
                               </td>
                               <td className="px-3 py-2 text-slate-700 break-words">
                                 {l.remarks || '—'}
                               </td>
                               <td className="px-2.5 py-2 text-right font-mono text-amber-700 whitespace-nowrap">
-                                {l.foodAllowance ? formatINR(l.foodAllowanceAmount || 0) : '—'}
+                                {!absent && l.foodAllowance ? formatINR(l.foodAllowanceAmount || 0) : '—'}
                               </td>
                               <td className="px-2.5 py-2 text-right font-mono text-emerald-700 whitespace-nowrap">
-                                {l.petrolAllowance ? formatINR(l.petrolAllowanceAmount || 0) : '—'}
+                                {!absent && l.petrolAllowance ? formatINR(l.petrolAllowanceAmount || 0) : '—'}
                               </td>
                             </tr>
                           )
@@ -867,18 +904,32 @@ export default function SubcontractorAttendanceReportTab() {
                     <tbody className="divide-y divide-slate-100">
                       {selectedDayLogs.items.map((l) => {
                         const isCompany = l.contractorType === 'company'
-                        const mp = isCompany ? Math.max(1, Number(l.manpowerCount || 1)) : 1
+                        const absent = isAbsentSubLog(l)
+                        const halfDay = l.status === 'Half-Day'
+                        const mp = absent ? 0 : (isCompany ? Math.max(1, Number(l.manpowerCount || 1)) : 1)
                         const workers = Array.isArray(l.selectedWorkers) ? l.selectedWorkers : []
-                        const dayAllow = (l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0) +
-                          (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0)
+                        const dayAllow = absent ? 0 : ((l.foodAllowance ? Number(l.foodAllowanceAmount || 0) : 0) +
+                          (l.petrolAllowance ? Number(l.petrolAllowanceAmount || 0) : 0))
                         return (
-                          <tr key={l.id} className="hover:bg-slate-50/70 divide-x divide-slate-200/50 align-top">
+                          <tr key={l.id} className={`hover:bg-slate-50/70 divide-x divide-slate-200/50 align-top ${absent ? 'bg-rose-50/35' : ''}`}>
                             <td className="px-3 py-2">
-                              <div className="font-semibold text-slate-900">{l.subcontractorName}</div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-slate-900">{l.subcontractorName}</span>
+                                {absent && (
+                                  <span className="inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200">
+                                    Absent
+                                  </span>
+                                )}
+                                {!absent && halfDay && (
+                                  <span className="inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-bold border bg-amber-50 text-amber-700 border-amber-200">
+                                    Half-Day
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-[10px] text-slate-500">
                                 {isCompany ? 'Company / Firm' : 'Individual'}
                               </span>
-                              {workers.length > 0 && (
+                              {!absent && workers.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-1">
                                   {workers.map((w) => (
                                     <span key={w} className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[10px] text-slate-700">
@@ -888,15 +939,15 @@ export default function SubcontractorAttendanceReportTab() {
                                 </div>
                               )}
                             </td>
-                            <td className="px-2.5 py-2 text-center font-mono font-bold text-blue-700">
+                            <td className={`px-2.5 py-2 text-center font-mono font-bold ${absent ? 'text-rose-600' : 'text-blue-700'}`}>
                               {mp}
                             </td>
                             <td className="px-2.5 py-2 text-center font-mono text-slate-700 whitespace-nowrap">
-                              <div>{l.inTime ? formatTimeDisplay(l.inTime) : '—'}</div>
-                              <div className="text-slate-500">{l.outTime ? formatTimeDisplay(l.outTime) : '—'}</div>
+                              <div>{!absent && l.inTime ? formatTimeDisplay(l.inTime) : '—'}</div>
+                              <div className="text-slate-500">{!absent && l.outTime ? formatTimeDisplay(l.outTime) : '—'}</div>
                             </td>
                             <td className="px-2.5 py-2 text-center font-mono font-semibold text-slate-800 whitespace-nowrap">
-                              {formatOtLabel(l.otHours)}
+                              {absent ? '—' : formatOtLabel(l.otHours)}
                             </td>
                             <td className="px-3 py-2 text-slate-700 break-words">
                               {l.remarks || '—'}

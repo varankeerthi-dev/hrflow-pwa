@@ -279,6 +279,10 @@ export default function Dashboard() {
   
   const [orgSettings, setOrgSettings] = useState({})
   const [logoError, setLogoError] = useState(false)
+  const enableSubcontractor = orgSettings?.enableSubcontractor !== false
+  const effectiveAttendanceSubTab = (!enableSubcontractor && attendanceSubTab === 'subcontractor-log')
+    ? 'attendance'
+    : attendanceSubTab
 
   const currentEmployee = useMemo(() => {
     if (!employees.length || !user?.uid) return null
@@ -353,8 +357,12 @@ export default function Dashboard() {
              permission.delete === true ||
              permission.approve === true)
     })
-    return tabs.filter(tab => !hiddenTabs.includes(tab.id))
-  }, [allTabs, isAdmin, userPermissions])
+    return tabs.filter(tab => {
+      if (hiddenTabs.includes(tab.id)) return false
+      if (!enableSubcontractor && tab.id === 'subcontractor-reports') return false
+      return true
+    })
+  }, [allTabs, isAdmin, userPermissions, enableSubcontractor])
 
   const visibleTabIds = useMemo(() => visibleTabs.map(t => t.id), [visibleTabs])
 
@@ -379,6 +387,12 @@ export default function Dashboard() {
       setActiveTab('advance')
       setAdvanceSubTab('Add Advance')
       setTabSearchParams({ tab: 'advance', sub: 'Add Advance' })
+      return true
+    }
+    if (tabId === 'attendance' || tabId === 'attendance-list') {
+      setActiveTab(tabId)
+      setAttendanceSubTab('attendance')
+      setTabSearchParams({ tab: tabId })
       return true
     }
     if (tabId === 'tasks') {
@@ -416,6 +430,11 @@ export default function Dashboard() {
       }
     } else if (tabParam && visibleTabs.find(t => t.id === tabParam)) {
       setActiveTab(tabParam)
+      if ((tabParam === 'attendance' || tabParam === 'attendance-list') && subParam && ['attendance', 'grid', 'monthly-summary', 'subcontractor-log', 'reports'].includes(subParam)) {
+        setAttendanceSubTab(!enableSubcontractor && subParam === 'subcontractor-log' ? 'attendance' : subParam)
+      } else if (tabParam === 'attendance' || tabParam === 'attendance-list') {
+        setAttendanceSubTab('attendance')
+      }
       if (tabParam === 'settings' && setupParam === 'company') {
         setSettingsSubTab('organization')
       }
@@ -424,7 +443,7 @@ export default function Dashboard() {
       setActiveTab('home')
       setTabSearchParams({ tab: 'home' })
     }
-  }, [tabSearchParams, visibleTabs])
+  }, [tabSearchParams, visibleTabs, enableSubcontractor])
 
   // Linear nav sections (see Desktop/sidemenu.txt): Core / Management / System.
   // Management holds the HR + Reports accordions alongside Operations/Finance items.
@@ -629,7 +648,7 @@ export default function Dashboard() {
     switch (activeTab) {
       case 'home': return <HomeTab onTabChange={(t) => { navigateToTab(t) }} />
       case 'attendance':
-      case 'attendance-list': return <AttendanceTab defaultSubTab={attendanceSubTab} onSubTabChange={setAttendanceSubTab} onDirtyChange={setAttendanceDirty} onConfigAllowance={() => { if (navigateToTab('settings')) setSettingsSubTab('allowance') }} onOpenHolidaySettings={() => { if (navigateToTab('settings')) setSettingsSubTab('holidays') }} onReviewEmployees={() => navigateToTab('employees')} />
+      case 'attendance-list': return <AttendanceTab defaultSubTab={effectiveAttendanceSubTab} onSubTabChange={setAttendanceSubTab} enableSubcontractor={enableSubcontractor} onDirtyChange={setAttendanceDirty} onConfigAllowance={() => { if (navigateToTab('settings')) setSettingsSubTab('allowance') }} onOpenHolidaySettings={() => { if (navigateToTab('settings')) setSettingsSubTab('holidays') }} onReviewEmployees={() => navigateToTab('employees')} />
       case 'attendance-reports': return <AttendanceTab defaultSubTab="reports" onDirtyChange={setAttendanceDirty} onConfigAllowance={() => { if (navigateToTab('settings')) setSettingsSubTab('allowance') }} onOpenHolidaySettings={() => { if (navigateToTab('settings')) setSettingsSubTab('holidays') }} onReviewEmployees={() => navigateToTab('employees')} />
       case 'site-reports': return <SiteReportTab />
       case 'subcontractor-reports': return <SubcontractorAttendanceReportTab />
@@ -916,16 +935,18 @@ export default function Dashboard() {
                             >
                               Monthly Summary
                             </button>
-                            <button
-                              onClick={() => setAttendanceSubTab('subcontractor-log')}
-                              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                attendanceSubTab === 'subcontractor-log'
-                                  ? 'border-blue-600 text-blue-700'
-                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                              }`}
-                            >
-                              Log Sub-Contractor
-                            </button>
+                            {enableSubcontractor && (
+                              <button
+                                onClick={() => setAttendanceSubTab('subcontractor-log')}
+                                className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
+                                  attendanceSubTab === 'subcontractor-log'
+                                    ? 'border-blue-600 text-blue-700'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                }`}
+                              >
+                                Log Sub-Contractor
+                              </button>
+                            )}
                           </div>
                         </div>
                       )

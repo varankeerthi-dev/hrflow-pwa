@@ -705,6 +705,43 @@ function AdvanceExpenseMobileRow({
           </div>
         )}
 
+        {/* Non-Medical Expense: Optional Payroll Deduction (e.g. Company-Paid Food Expense) */}
+        {activeModule === 'Add Expense' && !isMedical && (
+          <div className="rounded-xl bg-amber-50/50 border border-amber-200/80 p-2.5 space-y-2">
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={row.isDeductible === true}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  handleRowChange(row.id, 'isDeductible', checked)
+                  if (checked && !row.deductionMonth) {
+                    handleRowChange(row.id, 'deductionMonth', getDefaultAdvanceDeductionMonth(row.date))
+                  }
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-slate-800 block">Deduct from Salary Payable</span>
+                <span className="text-[10px] text-slate-500 block leading-tight">
+                  Record as company-paid expense (e.g. food) and deduct from the employee&apos;s monthly total payable.
+                </span>
+              </div>
+            </label>
+            {row.isDeductible === true && (
+              <div className="flex items-center justify-between gap-2 pl-6">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Payroll Month</span>
+                <input
+                  type="month"
+                  value={row.deductionMonth || getDefaultAdvanceDeductionMonth(row.date)}
+                  onChange={(e) => handleRowChange(row.id, 'deductionMonth', e.target.value)}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Optional Payout & Project Rows */}
         {((!portalMode && showSessionPayout) || showProjectColumn) && (
           <div className={`grid ${(!portalMode && showSessionPayout) && showProjectColumn ? 'grid-cols-2' : 'grid-cols-1'} gap-3 items-start`}>
@@ -1691,6 +1728,9 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
         const isDed = row.isDeductible !== undefined
           ? Boolean(row.isDeductible)
           : (type === 'Advance' ? true : false)
+        const shouldDeductExpenseFromPayroll = isMed
+          ? isDed
+          : (type === 'Advance' ? (row.deductFromPayroll !== false) : Boolean(row.isDeductible === true && row.deductFromPayroll !== false))
 
         const expenseDoc = await addDoc(collection(db, 'organisations', user.orgId, 'advances_expenses'), {
           transactionNo: txnNo,
@@ -1699,7 +1739,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
           type: type,
           category: finalCategory,
           isMedical: isMed,
-          isDeductible: isMed ? isDed : (type === 'Advance' ? (row.deductFromPayroll !== false) : false),
+          isDeductible: shouldDeductExpenseFromPayroll,
           siteName: row.siteName || null,
           vehicleId: row.vehicleId || null,
           vehicleNo: row.vehicleNo || null,
@@ -1712,7 +1752,7 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
           date: row.date,
           deductionMonth: row.deductionMonth || getDefaultAdvanceDeductionMonth(row.date),
           recoveryType: row.recoveryType || 'payroll',
-          deductFromPayroll: isMed ? isDed : (row.deductFromPayroll !== false),
+          deductFromPayroll: shouldDeductExpenseFromPayroll,
           reason: row.reason || (isCompanyAccount ? `Advance from Company Account (${selectedCompanyAccount})` : ''),
           project: row.project || '',
           status: initialStatus,
@@ -3235,19 +3275,24 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
       const isDed = editForm.isDeductible !== undefined
         ? Boolean(editForm.isDeductible)
         : (type === 'Advance' ? true : false)
+      const shouldDeductPayroll = isMed
+        ? isDed
+        : (type === 'Advance'
+            ? (editForm.recoveryType !== 'loan' && editForm.deductFromPayroll !== false)
+            : Boolean(editForm.isDeductible === true && editForm.deductFromPayroll !== false))
 
       const updatedData = {
         ...editForm,
         type: type,
         category: category,
         isMedical: isMed,
-        isDeductible: isMed ? isDed : (type === 'Advance' ? (editForm.deductFromPayroll !== false) : false),
+        isDeductible: shouldDeductPayroll,
         employeeId: finalEmployeeId,
         employeeName: finalEmployeeName,
         amount: Number(editForm.amount),
         deductionMonth: editForm.deductionMonth || getDefaultAdvanceDeductionMonth(editForm.date),
         recoveryType: editForm.recoveryType || 'payroll',
-        deductFromPayroll: isMed ? isDed : (editForm.recoveryType !== 'loan' && editForm.deductFromPayroll !== false),
+        deductFromPayroll: shouldDeductPayroll,
         paymentSource: isEditTransfer ? (isCompanyAccount ? 'company_account' : 'employee') : (editForm.paymentSource || 'employee'),
         companyAccount: isCompanyAccount ? selectedCompanyAccount : null,
         paidFromAccount: isCompanyAccount ? selectedCompanyAccount : null,
@@ -6378,6 +6423,40 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                 <label className="mb-1 block text-[11px] font-bold text-gray-700">Brief description</label>
                 <input type="text" value={editForm.reason} onChange={e => setEditForm(f => ({ ...f, reason: e.target.value }))} className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-800 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-gray-900" placeholder="Brief description..." />
               </div>
+              {getAccountingEntryType(editForm) === 'Expense' && !(editForm.isMedical || isMedicalCategory(editForm.category)) && (
+                <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editForm.isDeductible)}
+                      onChange={e => setEditForm(f => ({
+                        ...f,
+                        isDeductible: e.target.checked,
+                        deductFromPayroll: e.target.checked,
+                        deductionMonth: f.deductionMonth || getDefaultAdvanceDeductionMonth(f.date)
+                      }))}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-900 block">Deduct from Employee Final Salary Payable</span>
+                      <span className="text-[11px] text-slate-600 block">
+                        Records this as a company-paid expense (e.g. food) while deducting the amount from the employee&apos;s monthly payroll payable.
+                      </span>
+                    </div>
+                  </label>
+                  {Boolean(editForm.isDeductible) && (
+                    <div className="shrink-0">
+                      <label className="mb-1 block text-[10px] font-bold text-slate-700">Deduction Month</label>
+                      <input
+                        type="month"
+                        value={editForm.deductionMonth || getDefaultAdvanceDeductionMonth(editForm.date)}
+                        onChange={e => setEditForm(f => ({ ...f, deductionMonth: e.target.value }))}
+                        className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               </div>
             </div>
 
@@ -8286,6 +8365,39 @@ export default function AdvanceExpenseTab({ defaultModule, activeModule: activeM
                                 placeholder="Brief description..."
                                 className="w-full h-9 bg-white border border-slate-200 rounded-[4px] px-2 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                               />
+                              {activeModule === 'Add Expense' && !(isMedicalCategory(row.category) || isMedicalCategory(row.customCategory) || row.isMedical) && (
+                                <div className="mt-1 flex items-center justify-between gap-1.5 px-1">
+                                  <label
+                                    className="inline-flex items-center gap-1 cursor-pointer text-[10px] font-medium text-slate-600 hover:text-slate-900"
+                                    title="Record company-paid expense details and deduct from employee's final salary payable"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={row.isDeductible === true}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked
+                                        handleRowChange(row.id, 'isDeductible', checked)
+                                        if (checked && !row.deductionMonth) {
+                                          handleRowChange(row.id, 'deductionMonth', getDefaultAdvanceDeductionMonth(row.date))
+                                        }
+                                      }}
+                                      className="h-3 w-3 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    />
+                                    <span className={row.isDeductible === true ? 'font-bold text-amber-700' : ''}>
+                                      Deduct from Payable
+                                    </span>
+                                  </label>
+                                  {row.isDeductible === true && (
+                                    <input
+                                      type="month"
+                                      value={row.deductionMonth || getDefaultAdvanceDeductionMonth(row.date)}
+                                      onChange={(e) => handleRowChange(row.id, 'deductionMonth', e.target.value)}
+                                      className="h-5 rounded border border-amber-300 bg-amber-50/60 px-1 text-[9.5px] font-mono font-semibold text-amber-800 outline-none cursor-pointer"
+                                      title="Target payroll deduction month"
+                                    />
+                                  )}
+                                </div>
+                              )}
                             </td>
 
                             {/* Project (Optional - Conditional) */}

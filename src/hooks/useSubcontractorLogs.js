@@ -90,34 +90,46 @@ export function useSubcontractorLogs(orgId, user) {
         const docRef = isExisting ? doc(colRef, row.id) : doc(colRef)
         if (isExisting) keptExistingIds.add(row.id)
 
-        const foodChecked = Boolean(row.foodAllowance)
-        const petrolChecked = Boolean(row.petrolAllowance)
+        const status = ['Present', 'Half-Day', 'Absent'].includes(row.status) ? row.status : 'Present'
+        const isAbsent = status === 'Absent'
+        const foodChecked = !isAbsent && Boolean(row.foodAllowance)
+        const petrolChecked = !isAbsent && Boolean(row.petrolAllowance)
         const foodAmt = foodChecked ? Math.max(0, Number(row.foodAllowanceAmount || 0)) : 0
         const petrolAmt = petrolChecked ? Math.max(0, Number(row.petrolAllowanceAmount || 0)) : 0
         const contractorType = row.contractorType === 'company' ? 'company' : 'individual'
         const manpowerCount = contractorType === 'company'
           ? Math.max(1, parseInt(row.manpowerCount || 1, 10) || 1)
           : 1
+        const dailyRate = Math.max(0, Number(row.dailyRate || 0)) || 0
+        const dayMultiplier = isAbsent ? 0 : status === 'Half-Day' ? 0.5 : 1
+        const wageAmount = Number((manpowerCount * dailyRate * dayMultiplier).toFixed(2))
 
         const payload = {
           date: dateStr,
+          status,
+          isAbsent,
           subcontractorId: row.subcontractorId || '',
           subcontractorName: String(row.subcontractorName || '').trim(),
           contractorType,
           manpowerCount,
+          dailyRate,
+          wageAmount,
+          rateManual: Boolean(row.rateManual),
+          otManual: Boolean(row.otManual),
           selectedWorkers: contractorType === 'company' && Array.isArray(row.selectedWorkers)
             ? row.selectedWorkers.filter(Boolean)
             : [],
-          inTime: row.inTime || '',
-          outTime: row.outTime || '',
-          otHours: row.otHours || '00:00',
+          inTime: isAbsent ? '' : (row.inTime || ''),
+          outTime: isAbsent ? '' : (row.outTime || ''),
+          otHours: isAbsent ? '00:00' : (row.otHours || '00:00'),
           remarks: String(row.remarks || '').trim(),
-          siteVisits: Array.isArray(row.siteVisits) ? row.siteVisits : [],
+          siteVisits: isAbsent ? [] : (Array.isArray(row.siteVisits) ? row.siteVisits : []),
           foodAllowance: foodChecked,
           foodAllowanceAmount: foodAmt,
           petrolAllowance: petrolChecked,
           petrolAllowanceAmount: petrolAmt,
           totalAllowanceAmount: foodAmt + petrolAmt,
+          deductAllowancesFromPayable: Boolean(row.deductAllowancesFromPayable),
           updatedAt: serverTimestamp(),
           lastUpdatedBy: user?.name || user?.email || 'User',
           lastUpdatedById: user?.uid || null

@@ -772,7 +772,8 @@ export default function MobileDashboard() {
       case 'employees':
         return <EmployeesTab />
       case 'attendance':
-        return <AttendanceTab onOpenHolidaySettings={() => { setSettingsSubTab('holidays'); setActiveTab('settings') }} onReviewEmployees={() => setActiveTab('employees')} />
+      case 'attendance-list':
+        return <AttendanceTab defaultSubTab="attendance" onOpenHolidaySettings={() => { setSettingsSubTab('holidays'); setActiveTab('settings') }} onReviewEmployees={() => setActiveTab('employees')} />
       case 'attendance-reports':
         return <AttendanceTab defaultSubTab="reports" onOpenHolidaySettings={() => { setSettingsSubTab('holidays'); setActiveTab('settings') }} onReviewEmployees={() => setActiveTab('employees')} />
       case 'correction':

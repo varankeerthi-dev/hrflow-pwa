@@ -158,12 +158,14 @@ export function isPreSalaryAdvance(advDate, summaryMonth, salaryDate = 10) {
 export function isAdvanceCandidateForPayroll(adv, summaryMonth, salaryDate = 10) {
   if (!adv || !summaryMonth) return false
 
-  // Must be an Advance
+  // Must be an Advance OR an Expense explicitly marked deductible from payroll
+  const isExplicitDeductibleExpense =
+    adv.type === 'Expense' && adv.deductFromPayroll === true && adv.isDeductible === true
   const isAdv = adv.type === 'Advance' || (
     adv.category && String(adv.category).toLowerCase().includes('advance') &&
     !String(adv.category).toLowerCase().includes('expense')
   )
-  if (!isAdv) return false
+  if (!isAdv && !isExplicitDeductibleExpense) return false
 
   // Exclude if converted to loan installments or explicitly flagged not for payroll
   if (adv.recoveryType === 'loan' || adv.deductFromPayroll === false) {
@@ -232,15 +234,17 @@ export function isAdvanceCandidateForPayroll(adv, summaryMonth, salaryDate = 10)
  * @param {number} salaryDate - 1 to 31 (default 10)
  * @returns {boolean}
  */
-export function isAdvanceDeductibleInPayrollMonth(adv, summaryMonth, salaryDate = 10) {
+export function isAdvanceDeductibleInPayrollMonth(adv, summaryMonth) {
   if (!adv || !summaryMonth) return false
 
-  // Must be an Advance
+  // Must be an Advance OR an Expense explicitly marked deductible from payroll
+  const isExplicitDeductibleExpense =
+    adv.type === 'Expense' && adv.deductFromPayroll === true && adv.isDeductible === true
   const isAdv = adv.type === 'Advance' || (
     adv.category && String(adv.category).toLowerCase().includes('advance') &&
     !String(adv.category).toLowerCase().includes('expense')
   )
-  if (!isAdv) return false
+  if (!isAdv && !isExplicitDeductibleExpense) return false
 
   // Exclude if converted to loan installments or explicitly not deducted from payroll
   if (adv.recoveryType === 'loan' || adv.deductFromPayroll === false) {

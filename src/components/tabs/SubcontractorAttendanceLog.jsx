@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../../hooks/useAuth'
-import { useSubcontractors } from '../../hooks/useSubcontractors'
+import { useSubcontractors, resolveContractorDailyRate } from '../../hooks/useSubcontractors'
 import { useSubcontractorLogs } from '../../hooks/useSubcontractorLogs'
 import { calcOT } from '../../hooks/useAttendance'
 import TimePicker from '../ui/TimePicker'
@@ -18,6 +18,9 @@ import {
   Plus,
   Trash2,
   Check,
+  Copy,
+  Search,
+  X,
   Building2,
   User,
   Users,
@@ -41,7 +44,11 @@ function createEmptyLogRow(dateStr) {
     subcontractorId: '',
     subcontractorName: '',
     contractorType: 'individual',
+    status: 'Present',
     manpowerCount: 1,
+    dailyRate: '',
+    rateManual: false,
+    otManual: false,
     selectedWorkers: [],
     inTime: '',
     outTime: '',
@@ -51,8 +58,174 @@ function createEmptyLogRow(dateStr) {
     foodAllowance: false,
     foodAllowanceAmount: '',
     petrolAllowance: false,
-    petrolAllowanceAmount: ''
+    petrolAllowanceAmount: '',
+    deductAllowancesFromPayable: false
   }
+}
+
+function SubcontractorCopyPopover({
+  sourceRow,
+  targetRows,
+  copyFields,
+  setCopyFields,
+  selectedTargetRowIds,
+  setSelectedTargetRowIds,
+  onApply,
+  onClose,
+  placement = 'right'
+}) {
+  const popoverRef = useRef(null)
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!popoverRef.current || popoverRef.current.offsetParent === null) return
+      if (!popoverRef.current.contains(event.target)) {
+        onClose()
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [onClose])
+
+  const allSelected =
+    targetRows.length > 0 && targetRows.every((r) => selectedTargetRowIds.includes(r.id))
+
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelectedTargetRowIds([])
+    } else {
+      setSelectedTargetRowIds(targetRows.map((r) => r.id))
+    }
+  }
+
+  const toggleOne = (id) => {
+    setSelectedTargetRowIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    )
+  }
+
+  const hasAnyFieldChecked = copyFields.inTime || copyFields.outTime || copyFields.remarks
+  const posClass =
+    placement === 'left'
+      ? 'right-full mr-2 top-0'
+      : 'left-full ml-2 top-0'
+
+  return (
+    <div
+      ref={popoverRef}
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      className={`absolute ${posClass} z-[1000] w-[260px] rounded-xl border border-slate-200 bg-white p-3 shadow-xl font-body`}
+    >
+      <div className="flex items-start justify-between border-b border-slate-100 pb-2 mb-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-wider text-blue-600 font-heading">
+            Copy Attendance Details To
+          </p>
+          <p className="text-[11px] font-medium text-slate-600 truncate">
+            From: {sourceRow?.subcontractorName || 'Row'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-slate-400 hover:text-slate-600 p-0.5 rounded"
+          aria-label="Close copy popup"
+        >
+          <X size={14} />
+        </button>
+      </div>
+
+      {/* Field checkboxes */}
+      <div className="grid grid-cols-3 gap-1.5 mb-2.5 rounded-lg border border-blue-100 bg-blue-50/40 p-1.5">
+        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={copyFields.inTime}
+            disabled={!sourceRow?.inTime}
+            onChange={(e) => setCopyFields((f) => ({ ...f, inTime: e.target.checked }))}
+            className="h-3 w-3 rounded text-blue-600"
+          />
+          <span>In Time</span>
+        </label>
+        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={copyFields.outTime}
+            disabled={!sourceRow?.outTime}
+            onChange={(e) => setCopyFields((f) => ({ ...f, outTime: e.target.checked }))}
+            className="h-3 w-3 rounded text-blue-600"
+          />
+          <span>Out Time</span>
+        </label>
+        <label className="flex items-center gap-1 text-[10px] font-bold text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={copyFields.remarks}
+            disabled={!sourceRow?.remarks?.trim()}
+            onChange={(e) => setCopyFields((f) => ({ ...f, remarks: e.target.checked }))}
+            className="h-3 w-3 rounded text-blue-600"
+          />
+          <span>Site</span>
+        </label>
+      </div>
+
+      {targetRows.length === 0 ? (
+        <p className="text-[11px] text-slate-500 py-2 px-1">
+          Add more sub-contractor rows first (or use <strong>Bulk Add Site</strong> above to add a whole team to one site).
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between mb-1.5 px-1">
+            <span className="text-[10px] font-semibold text-slate-500">
+              Select target rows ({targetRows.length})
+            </span>
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-[10px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
+          <div className="max-h-[160px] overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 mb-2.5">
+            {targetRows.map((target) => {
+              const selected = selectedTargetRowIds.includes(target.id)
+              return (
+                <label
+                  key={target.id}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 cursor-pointer text-xs transition-colors ${
+                    selected ? 'bg-blue-50/70 font-semibold text-slate-900' : 'hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => toggleOne(target.id)}
+                    className="h-3.5 w-3.5 rounded text-blue-600"
+                  />
+                  <span className="truncate flex-1">{target.subcontractorName}</span>
+                  <span className="text-[9.5px] uppercase font-semibold text-slate-400">
+                    {target.contractorType === 'company' ? 'Firm' : 'Indiv.'}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      <button
+        type="button"
+        onClick={onApply}
+        disabled={!hasAnyFieldChecked || selectedTargetRowIds.length === 0}
+        className="h-8 w-full rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold font-heading flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+      >
+        <Copy size={12} />
+        <span>Apply ({selectedTargetRowIds.length})</span>
+      </button>
+    </div>
+  )
 }
 
 export default function SubcontractorAttendanceLog({
@@ -86,11 +259,40 @@ export default function SubcontractorAttendanceLog({
   const [showOutPickerId, setShowOutPickerId] = useState(null)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
 
+  // Copy Time / Site state (desktop inline popover + mobile modal)
+  const [copyContext, setCopyContext] = useState(null) // { rowId, anchor: 'time' | 'remarks', isMobile: boolean }
+  const [copyFields, setCopyFields] = useState({ inTime: true, outTime: true, remarks: false })
+  const [selectedTargetRowIds, setSelectedTargetRowIds] = useState([])
+
+  // Bulk Add Site Team modal state
+  const [showBulkModal, setShowBulkModal] = useState(false)
+  const [bulkSearch, setBulkSearch] = useState('')
+  const [bulkTypeFilter, setBulkTypeFilter] = useState('all') // 'all' | 'individual' | 'company'
+  const [bulkSelectedKeys, setBulkSelectedKeys] = useState([])
+  const [bulkManpowerMap, setBulkManpowerMap] = useState({})
+  const [bulkForm, setBulkForm] = useState({
+    inTime: '09:00',
+    outTime: '18:00',
+    remarks: '',
+    foodAllowance: false,
+    foodAllowanceAmount: '',
+    petrolAllowance: false,
+    petrolAllowanceAmount: ''
+  })
+  const [showBulkInPicker, setShowBulkInPicker] = useState(false)
+  const [showBulkOutPicker, setShowBulkOutPicker] = useState(false)
+
   const isFutureDate = (dateInput) => {
     const targetStr = typeof dateInput === 'string' ? dateInput : formatDateForInput(dateInput)
     return targetStr > formatDateForInput(new Date())
   }
   const isSelectedFutureDate = isFutureDate(selectedDate)
+
+  const subcontractorById = useMemo(() => {
+    const map = new Map()
+    subcontractors.forEach((s) => map.set(s.id, s))
+    return map
+  }, [subcontractors])
 
   // Hydrate rows whenever selectedDate or saved logs change (unless actively edited unsaved)
   useEffect(() => {
@@ -100,30 +302,40 @@ export default function SubcontractorAttendanceLog({
     if (!dirty) {
       if (dayLogs.length > 0) {
         setRows(
-          dayLogs.map((l) => ({
-            id: l.id,
-            date: l.date,
-            subcontractorId: l.subcontractorId || '',
-            subcontractorName: l.subcontractorName || '',
-            contractorType: l.contractorType === 'company' ? 'company' : 'individual',
-            manpowerCount: l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1,
-            selectedWorkers: Array.isArray(l.selectedWorkers) ? l.selectedWorkers : [],
-            inTime: l.inTime || '',
-            outTime: l.outTime || '',
-            otHours: l.otHours || '00:00',
-            remarks: l.remarks || '',
-            siteVisits: Array.isArray(l.siteVisits) ? l.siteVisits : [],
-            foodAllowance: Boolean(l.foodAllowance),
-            foodAllowanceAmount: l.foodAllowanceAmount != null && l.foodAllowanceAmount !== 0 ? String(l.foodAllowanceAmount) : '',
-            petrolAllowance: Boolean(l.petrolAllowance),
-            petrolAllowanceAmount: l.petrolAllowanceAmount != null && l.petrolAllowanceAmount !== 0 ? String(l.petrolAllowanceAmount) : ''
-          }))
+          dayLogs.map((l) => {
+            const prof = subcontractorById.get(l.subcontractorId)
+            const resolvedFallback = prof ? resolveContractorDailyRate(prof, l.remarks) : 0
+            const storedRate = l.dailyRate != null && l.dailyRate !== '' ? Number(l.dailyRate) : resolvedFallback
+            return {
+              id: l.id,
+              date: l.date,
+              subcontractorId: l.subcontractorId || '',
+              subcontractorName: l.subcontractorName || '',
+              contractorType: l.contractorType === 'company' ? 'company' : 'individual',
+              status: ['Present', 'Half-Day', 'Absent'].includes(l.status) ? l.status : (l.isAbsent ? 'Absent' : 'Present'),
+              manpowerCount: l.contractorType === 'company' ? Math.max(1, Number(l.manpowerCount || 1)) : 1,
+              dailyRate: storedRate > 0 ? String(storedRate) : '',
+              rateManual: Boolean(l.rateManual),
+              otManual: Boolean(l.otManual),
+              selectedWorkers: Array.isArray(l.selectedWorkers) ? l.selectedWorkers : [],
+              inTime: l.inTime || '',
+              outTime: l.outTime || '',
+              otHours: l.otHours || '00:00',
+              remarks: l.remarks || '',
+              siteVisits: Array.isArray(l.siteVisits) ? l.siteVisits : [],
+              foodAllowance: Boolean(l.foodAllowance),
+              foodAllowanceAmount: l.foodAllowanceAmount != null && l.foodAllowanceAmount !== 0 ? String(l.foodAllowanceAmount) : '',
+              petrolAllowance: Boolean(l.petrolAllowance),
+              petrolAllowanceAmount: l.petrolAllowanceAmount != null && l.petrolAllowanceAmount !== 0 ? String(l.petrolAllowanceAmount) : '',
+              deductAllowancesFromPayable: Boolean(l.deductAllowancesFromPayable)
+            }
+          })
         )
       } else {
         setRows([createEmptyLogRow(selectedDate)])
       }
     }
-  }, [selectedDate, logs, dirty])
+  }, [selectedDate, logs, dirty, subcontractorById])
 
   const changeDate = (nextStr) => {
     if (isFutureDate(nextStr)) return
@@ -131,12 +343,6 @@ export default function SubcontractorAttendanceLog({
     setSavedNotice(false)
     setSelectedDate(nextStr)
   }
-
-  const subcontractorById = useMemo(() => {
-    const map = new Map()
-    subcontractors.forEach((s) => map.set(s.id, s))
-    return map
-  }, [subcontractors])
 
   const unprofiledLegacyOptions = useMemo(() => {
     const profileNames = new Set(subcontractors.map((s) => String(s.name || '').trim().toLowerCase()))
@@ -178,14 +384,190 @@ export default function SubcontractorAttendanceLog({
     return list
   }
 
+  const openCopyForRow = (row, anchor = 'time', isMobile = false) => {
+    if (!row) return
+    const otherPopulated = rows.filter(
+      (r) => r.id !== row.id && (r.subcontractorId || r.subcontractorName?.trim())
+    )
+    if (anchor === 'time') {
+      setCopyFields({
+        inTime: Boolean(row.inTime),
+        outTime: Boolean(row.outTime),
+        remarks: false
+      })
+    } else {
+      setCopyFields({
+        inTime: false,
+        outTime: false,
+        remarks: Boolean(row.remarks?.trim())
+      })
+    }
+    setSelectedTargetRowIds(otherPopulated.map((r) => r.id))
+    setCopyContext({ rowId: row.id, anchor, isMobile })
+  }
+
+  const closeCopyPopover = () => {
+    setCopyContext(null)
+    setSelectedTargetRowIds([])
+  }
+
+  const applyCopyToTargets = () => {
+    if (!copyContext || selectedTargetRowIds.length === 0) return
+    const sourceRow = rows.find((r) => r.id === copyContext.rowId)
+    if (!sourceRow) return
+
+    setDirty(true)
+    setSavedNotice(false)
+    setRows((prev) =>
+      prev.map((r) => {
+        if (!selectedTargetRowIds.includes(r.id)) return r
+        const next = { ...r }
+        if (copyFields.inTime && sourceRow.inTime) next.inTime = sourceRow.inTime
+        if (copyFields.outTime && sourceRow.outTime) next.outTime = sourceRow.outTime
+        if (copyFields.inTime || copyFields.outTime) {
+          next.otHours = calcOT(next.inTime, next.outTime, selectedDate, selectedDate, 8)
+        }
+        if (copyFields.remarks && sourceRow.remarks?.trim()) {
+          next.remarks = sourceRow.remarks
+          next.siteVisits = Array.isArray(sourceRow.siteVisits) ? sourceRow.siteVisits : []
+          if (!next.rateManual && next.subcontractorId) {
+            const prof = subcontractorById.get(next.subcontractorId)
+            const autoRate = resolveContractorDailyRate(prof, sourceRow.remarks)
+            if (autoRate > 0) next.dailyRate = String(autoRate)
+          }
+        }
+        return next
+      })
+    )
+    closeCopyPopover()
+  }
+
+  const bulkCatalogOptions = useMemo(() => {
+    const active = activeSubcontractors.map((s) => ({
+      key: `id:${s.id}`,
+      subcontractorId: s.id,
+      name: s.name.trim(),
+      salutation: s.salutation || '',
+      contractorType: s.contractorType === 'company' ? 'company' : 'individual',
+      specialization: s.specialization || '',
+      isLegacy: false
+    }))
+    const legacy = unprofiledLegacyOptions.map((s) => ({
+      key: s.id,
+      subcontractorId: '',
+      name: s.name,
+      salutation: '',
+      contractorType: 'individual',
+      specialization: '',
+      isLegacy: true
+    }))
+    return [...active, ...legacy]
+  }, [activeSubcontractors, unprofiledLegacyOptions])
+
+  const filteredBulkOptions = useMemo(() => {
+    const q = bulkSearch.trim().toLowerCase()
+    return bulkCatalogOptions.filter((opt) => {
+      if (bulkTypeFilter !== 'all' && opt.contractorType !== bulkTypeFilter) return false
+      if (!q) return true
+      return (
+        opt.name.toLowerCase().includes(q) ||
+        opt.specialization.toLowerCase().includes(q)
+      )
+    })
+  }, [bulkCatalogOptions, bulkSearch, bulkTypeFilter])
+
+  const openBulkModal = () => {
+    if (isSelectedFutureDate) return
+    setBulkSearch('')
+    setBulkTypeFilter('all')
+    setBulkSelectedKeys([])
+    setBulkManpowerMap({})
+    setBulkForm({
+      inTime: '09:00',
+      outTime: '18:00',
+      remarks: '',
+      foodAllowance: false,
+      foodAllowanceAmount: '',
+      petrolAllowance: false,
+      petrolAllowanceAmount: ''
+    })
+    setShowBulkInPicker(false)
+    setShowBulkOutPicker(false)
+    setShowBulkModal(true)
+  }
+
+  const handleApplyBulkAdd = () => {
+    if (bulkSelectedKeys.length === 0) return
+    const selectedItems = bulkCatalogOptions.filter((opt) => bulkSelectedKeys.includes(opt.key))
+    if (selectedItems.length === 0) return
+
+    const sharedOt = calcOT(bulkForm.inTime, bulkForm.outTime, selectedDate, selectedDate, 8)
+    const newRows = selectedItems.map((item, index) => {
+      const prof = item.subcontractorId ? subcontractorById.get(item.subcontractorId) : null
+      const resolvedRate = prof ? resolveContractorDailyRate(prof, bulkForm.remarks) : 0
+      return {
+        id: `tmp_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+        date: selectedDate,
+        subcontractorId: item.subcontractorId,
+        subcontractorName: item.name,
+        contractorType: item.contractorType,
+        manpowerCount:
+          item.contractorType === 'company'
+            ? Math.max(1, parseInt(bulkManpowerMap[item.key] || '1', 10) || 1)
+            : 1,
+        dailyRate: resolvedRate > 0 ? String(resolvedRate) : '',
+        rateManual: false,
+        selectedWorkers: [],
+        inTime: bulkForm.inTime || '',
+        outTime: bulkForm.outTime || '',
+        otHours: sharedOt,
+        remarks: bulkForm.remarks || '',
+        siteVisits: [],
+        foodAllowance: Boolean(bulkForm.foodAllowance),
+        foodAllowanceAmount: bulkForm.foodAllowance ? String(bulkForm.foodAllowanceAmount || '') : '',
+        petrolAllowance: Boolean(bulkForm.petrolAllowance),
+        petrolAllowanceAmount: bulkForm.petrolAllowance ? String(bulkForm.petrolAllowanceAmount || '') : ''
+      }
+    })
+
+    setDirty(true)
+    setSavedNotice(false)
+    setRows((prev) => {
+      const populated = prev.filter((r) => r.subcontractorId || r.subcontractorName?.trim())
+      return [...populated, ...newRows]
+    })
+    setShowBulkModal(false)
+  }
+
   const updateRow = (rowId, field, value) => {
     setDirty(true)
     setSavedNotice(false)
+    const targetRow = rows.find((r) => r.id === rowId)
     setRows((prev) =>
       prev.map((row) => {
         if (row.id !== rowId) return row
         const updated = { ...row, [field]: value }
+        if (field === 'status' && value === 'Absent') {
+          updated.inTime = ''
+          updated.outTime = ''
+          updated.otHours = '00:00'
+          updated.otManual = false
+          updated.foodAllowance = false
+          updated.petrolAllowance = false
+        }
+        if (field === 'dailyRate') {
+          updated.rateManual = value !== ''
+        }
+        if (field === 'otHours') {
+          updated.otManual = true
+        }
+        if (field === 'remarks' && !updated.rateManual && updated.subcontractorId) {
+          const prof = subcontractorById.get(updated.subcontractorId)
+          const resolvedRate = resolveContractorDailyRate(prof, value)
+          updated.dailyRate = resolvedRate > 0 ? String(resolvedRate) : ''
+        }
         if (field === 'inTime' || field === 'outTime') {
+          updated.otManual = false
           updated.otHours = calcOT(
             updated.inTime,
             updated.outTime,
@@ -197,6 +579,21 @@ export default function SubcontractorAttendanceLog({
         return updated
       })
     )
+    // Auto-prompt to copy In/Out Time to other rows when Out Time is entered on desktop
+    if (field === 'outTime' && value && targetRow) {
+      const otherPopulated = rows.filter(
+        (r) => r.id !== rowId && (r.subcontractorId || r.subcontractorName?.trim())
+      )
+      if (otherPopulated.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 768) {
+        setCopyFields({
+          inTime: Boolean(targetRow.inTime),
+          outTime: true,
+          remarks: Boolean(targetRow.remarks?.trim())
+        })
+        setSelectedTargetRowIds(otherPopulated.map((r) => r.id))
+        setCopyContext({ rowId, anchor: 'time', isMobile: false })
+      }
+    }
   }
 
   const handleSelectContractor = (rowId, subId) => {
@@ -235,12 +632,15 @@ export default function SubcontractorAttendanceLog({
           }
         }
         const isCompany = found.contractorType === 'company'
+        const resolvedRate = resolveContractorDailyRate(found, row.remarks)
         return {
           ...row,
           subcontractorId: found.id,
           subcontractorName: found.name,
           contractorType: isCompany ? 'company' : 'individual',
           manpowerCount: isCompany ? Math.max(1, row.manpowerCount || 1) : 1,
+          dailyRate: resolvedRate > 0 ? String(resolvedRate) : '',
+          rateManual: false,
           selectedWorkers: []
         }
       })
@@ -322,20 +722,22 @@ export default function SubcontractorAttendanceLog({
 
   const summaryStats = useMemo(() => {
     const valid = rows.filter((r) => r.subcontractorId || r.subcontractorName?.trim())
-    const totalEntries = valid.length
-    const totalManpower = valid.reduce(
+    const presentRows = valid.filter((r) => r.status !== 'Absent')
+    const absentCount = valid.filter((r) => r.status === 'Absent').length
+    const totalEntries = presentRows.length
+    const totalManpower = presentRows.reduce(
       (sum, r) => sum + (r.contractorType === 'company' ? Math.max(1, parseInt(r.manpowerCount || 1, 10) || 1) : 1),
       0
     )
-    const totalFood = valid.reduce(
+    const totalFood = presentRows.reduce(
       (sum, r) => sum + (r.foodAllowance ? Math.max(0, Number(r.foodAllowanceAmount || 0)) : 0),
       0
     )
-    const totalPetrol = valid.reduce(
+    const totalPetrol = presentRows.reduce(
       (sum, r) => sum + (r.petrolAllowance ? Math.max(0, Number(r.petrolAllowanceAmount || 0)) : 0),
       0
     )
-    return { totalEntries, totalManpower, totalFood, totalPetrol }
+    return { totalEntries, absentCount, totalManpower, totalFood, totalPetrol }
   }, [rows])
 
   const formatDayOt = (otStr) => {
@@ -418,9 +820,15 @@ export default function SubcontractorAttendanceLog({
         {/* Summary KPI Chips + Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-center">
-            <span className="block text-[9.5px] font-semibold uppercase text-slate-500">Entries</span>
+            <span className="block text-[9.5px] font-semibold uppercase text-slate-500">Present</span>
             <span className="text-xs font-bold font-mono text-slate-900">{summaryStats.totalEntries}</span>
           </div>
+          {summaryStats.absentCount > 0 && (
+            <div className="rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1 text-center">
+              <span className="block text-[9.5px] font-semibold uppercase text-red-700">Absent</span>
+              <span className="text-xs font-bold font-mono text-red-700">{summaryStats.absentCount}</span>
+            </div>
+          )}
           <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 py-1 text-center">
             <span className="block text-[9.5px] font-semibold uppercase text-blue-700">Manpower</span>
             <span className="text-xs font-bold font-mono text-blue-800">{summaryStats.totalManpower}</span>
@@ -433,6 +841,17 @@ export default function SubcontractorAttendanceLog({
             <span className="block text-[9.5px] font-semibold uppercase text-emerald-700">Petrol</span>
             <span className="text-xs font-bold font-mono text-emerald-800">{formatINR(summaryStats.totalPetrol)}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={openBulkModal}
+            disabled={isSelectedFutureDate || (activeSubcontractors.length === 0 && unprofiledLegacyOptions.length === 0)}
+            title="Select multiple individuals/firms for one site with shared In/Out Time"
+            className="h-9 px-3 rounded-md border border-blue-200 bg-blue-50/60 hover:bg-blue-100/70 text-blue-700 text-xs font-bold font-heading flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Users size={14} />
+            <span>Bulk Add Site</span>
+          </button>
 
           <button
             type="button"
@@ -497,12 +916,14 @@ export default function SubcontractorAttendanceLog({
             {rows.map((row, idx) => {
               const profile = subcontractorById.get(row.subcontractorId)
               const hasContractor = Boolean(row.subcontractorId || row.subcontractorName?.trim())
+              const isAbsent = row.status === 'Absent'
+              const isRowDisabled = !hasContractor || isAbsent
               const isCompany = row.contractorType === 'company'
               const companyWorkers = isCompany && Array.isArray(profile?.workers) ? profile.workers : []
               const dropdownList = getDropdownListForRow(row, profile)
 
               return (
-                <div key={row.id} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3">
+                <div key={row.id} className={`rounded-xl border p-3.5 shadow-2xs space-y-3 ${isAbsent ? 'border-red-200 bg-red-50/20' : 'border-slate-200 bg-white'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <label className="block text-xs font-medium text-slate-700 mb-1">Sub-Contractor</label>
@@ -576,7 +997,7 @@ export default function SubcontractorAttendanceLog({
                         value={row.inTime}
                         onChange={(time) => updateRow(row.id, 'inTime', time)}
                         onShowPicker={() => setShowInPickerId(showInPickerId === row.id ? null : row.id)}
-                        disabled={!hasContractor}
+                        disabled={isRowDisabled}
                         backgroundColor="#e8f4f8"
                         rowIdx={idx}
                         field="inTime"
@@ -593,12 +1014,25 @@ export default function SubcontractorAttendanceLog({
                     </div>
 
                     <div>
-                      <span className="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Out Time</span>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="block text-[10px] font-semibold uppercase text-slate-500">Out Time</span>
+                        {(row.inTime || row.outTime) && !isAbsent && (
+                          <button
+                            type="button"
+                            onClick={() => openCopyForRow(row, 'time', true)}
+                            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 hover:text-blue-700"
+                            title="Copy In/Out time to other sub-contractors"
+                          >
+                            <Copy size={11} />
+                            <span>Copy</span>
+                          </button>
+                        )}
+                      </div>
                       <TimeEditableCell
                         value={row.outTime}
                         onChange={(time) => updateRow(row.id, 'outTime', time)}
                         onShowPicker={() => setShowOutPickerId(showOutPickerId === row.id ? null : row.id)}
-                        disabled={!hasContractor}
+                        disabled={isRowDisabled}
                         backgroundColor="#fff4e8"
                         rowIdx={idx}
                         field="outTime"
@@ -616,12 +1050,71 @@ export default function SubcontractorAttendanceLog({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>OT Hours: <strong className="font-mono text-slate-900">{formatDayOt(row.otHours)}</strong></span>
+                  {hasContractor && (
+                    <div className="flex items-center gap-1.5">
+                      {['Present', 'Half-Day', 'Absent'].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => updateRow(row.id, 'status', st)}
+                          className={`flex-1 h-8 rounded-md border text-xs font-bold cursor-pointer ${
+                            (row.status || 'Present') === st
+                              ? st === 'Absent'
+                                ? 'bg-red-600 text-white border-red-600'
+                                : st === 'Half-Day'
+                                  ? 'bg-amber-600 text-white border-amber-600'
+                                  : 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase text-slate-500">OT:</span>
+                      <input
+                        type="text"
+                        disabled={isRowDisabled}
+                        placeholder="00:00"
+                        value={row.otHours && row.otHours !== '00:00' ? row.otHours : ''}
+                        onChange={(e) => updateRow(row.id, 'otHours', e.target.value)}
+                        className="h-7 w-16 rounded border border-slate-200 bg-white px-2 text-center text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase text-slate-500">Rate/Day:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        disabled={isRowDisabled}
+                        placeholder="₹ 0"
+                        value={row.dailyRate}
+                        onChange={(e) => updateRow(row.id, 'dailyRate', e.target.value)}
+                        className="h-7 w-20 rounded border border-slate-200 bg-white px-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 disabled:opacity-50"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <span className="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Site / Remarks</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="block text-[10px] font-semibold uppercase text-slate-500">Site / Remarks</span>
+                      {row.remarks?.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => openCopyForRow(row, 'remarks', true)}
+                          className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 hover:text-blue-700"
+                          title="Copy site(s) to other sub-contractors"
+                        >
+                          <Copy size={11} />
+                          <span>Copy Site</span>
+                        </button>
+                      )}
+                    </div>
                     <RemarksDropdown
                       value={row.remarks || ''}
                       onChange={(val) => updateRow(row.id, 'remarks', val)}
@@ -629,6 +1122,7 @@ export default function SubcontractorAttendanceLog({
                       options={siteConfig || remarksOptions}
                       disabled={!hasContractor}
                       siteVisits={row.siteVisits || []}
+                      onOpenCopy={() => openCopyForRow(row, 'remarks', true)}
                       className="w-full"
                     />
                   </div>
@@ -689,16 +1183,18 @@ export default function SubcontractorAttendanceLog({
           </div>
 
           {/* Desktop Table Layout matching Attendance format */}
-          <div className="hidden md:block flex-1 overflow-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="hidden md:block flex-1 overflow-auto pb-32 rounded-xl border border-slate-200 bg-white shadow-2xs">
             <table className="w-full border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
                 <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  <th className="px-3 py-2.5 w-[240px]">Active Sub-Contractor</th>
-                  <th className="px-2.5 py-2.5 w-[170px]">Type / Manpower</th>
+                  <th className="px-3 py-2.5 w-[220px]">Active Sub-Contractor</th>
+                  <th className="px-2 py-2.5 w-[108px]">Status</th>
+                  <th className="px-2.5 py-2.5 w-[165px]">Type / Manpower</th>
                   <th className="px-2 py-2.5 text-center w-[135px]">In Time</th>
-                  <th className="px-2 py-2.5 text-center w-[135px]">Out Time</th>
+                  <th className="px-2 py-2.5 text-center w-[155px]">Out Time</th>
                   <th className="px-2 py-2.5 text-center w-[70px]">OT</th>
-                  <th className="px-2.5 py-2.5 min-w-[210px]">Site / Remarks</th>
+                  <th className="px-2.5 py-2.5 min-w-[230px]">Site / Remarks</th>
+                  <th className="px-2 py-2.5 text-right w-[108px]">Rate / Day</th>
                   <th className="px-2.5 py-2.5 w-[135px]">Food Allowance</th>
                   <th className="px-2.5 py-2.5 w-[135px]">Petrol Allowance</th>
                   <th className="px-2 py-2.5 text-center w-[52px]">Del</th>
@@ -708,12 +1204,14 @@ export default function SubcontractorAttendanceLog({
                 {rows.map((row, idx) => {
                   const profile = subcontractorById.get(row.subcontractorId)
                   const hasContractor = Boolean(row.subcontractorId || row.subcontractorName?.trim())
+                  const isAbsent = row.status === 'Absent'
+                  const isRowDisabled = !hasContractor || isAbsent
                   const isCompany = row.contractorType === 'company'
                   const companyWorkers = isCompany && Array.isArray(profile?.workers) ? profile.workers : []
                   const dropdownList = getDropdownListForRow(row, profile)
 
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50/50 align-top">
+                    <tr key={row.id} className={`align-top ${isAbsent ? 'bg-red-50/30' : 'hover:bg-slate-50/50'}`}>
                       {/* Sub-Contractor Select */}
                       <td className="px-3 py-2">
                         <select
@@ -728,6 +1226,26 @@ export default function SubcontractorAttendanceLog({
                               {s.status === 'Inactive' ? ' [Inactive]' : ''}
                             </option>
                           ))}
+                        </select>
+                      </td>
+
+                      {/* Attendance Status (Present / Half-Day / Absent) */}
+                      <td className="px-2 py-2">
+                        <select
+                          disabled={!hasContractor}
+                          value={row.status || 'Present'}
+                          onChange={(e) => updateRow(row.id, 'status', e.target.value)}
+                          className={`h-9 w-full rounded-md border px-2 text-xs font-bold outline-none cursor-pointer disabled:opacity-45 ${
+                            isAbsent
+                              ? 'border-red-200 bg-red-50 text-red-700'
+                              : row.status === 'Half-Day'
+                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          <option value="Present">Present</option>
+                          <option value="Half-Day">Half-Day</option>
+                          <option value="Absent">Absent</option>
                         </select>
                       </td>
 
@@ -790,7 +1308,7 @@ export default function SubcontractorAttendanceLog({
                           value={row.inTime}
                           onChange={(time) => updateRow(row.id, 'inTime', time)}
                           onShowPicker={() => setShowInPickerId(showInPickerId === row.id ? null : row.id)}
-                          disabled={!hasContractor}
+                          disabled={isRowDisabled}
                           backgroundColor="#e8f4f8"
                           rowIdx={idx}
                           field="inTime"
@@ -808,17 +1326,47 @@ export default function SubcontractorAttendanceLog({
 
                       {/* Out Time */}
                       <td className="px-2 py-2 relative">
-                        <TimeEditableCell
-                          value={row.outTime}
-                          onChange={(time) => updateRow(row.id, 'outTime', time)}
-                          onShowPicker={() => setShowOutPickerId(showOutPickerId === row.id ? null : row.id)}
-                          disabled={!hasContractor}
-                          backgroundColor="#fff4e8"
-                          rowIdx={idx}
-                          field="outTime"
-                          placeholder="06:00 PM"
-                          scope="sub-desktop"
-                        />
+                        <div className="flex items-center gap-1 relative">
+                          <div className="flex-1 min-w-0">
+                            <TimeEditableCell
+                              value={row.outTime}
+                              onChange={(time) => updateRow(row.id, 'outTime', time)}
+                              onShowPicker={() => setShowOutPickerId(showOutPickerId === row.id ? null : row.id)}
+                              disabled={isRowDisabled}
+                              backgroundColor="#fff4e8"
+                              rowIdx={idx}
+                              field="outTime"
+                              placeholder="06:00 PM"
+                              scope="sub-desktop"
+                            />
+                          </div>
+                          {!isRowDisabled && (row.inTime || row.outTime) && (
+                            <button
+                              type="button"
+                              onClick={() => openCopyForRow(row, 'time', false)}
+                              title="Copy time / site to other rows"
+                              aria-label="Copy time to other sub-contractors"
+                              className="h-7 w-6 shrink-0 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <Copy size={12} />
+                            </button>
+                          )}
+                          {copyContext && !copyContext.isMobile && copyContext.rowId === row.id && copyContext.anchor === 'time' && (
+                            <SubcontractorCopyPopover
+                              sourceRow={row}
+                              targetRows={rows.filter(
+                                (r) => r.id !== row.id && (r.subcontractorId || r.subcontractorName?.trim())
+                              )}
+                              copyFields={copyFields}
+                              setCopyFields={setCopyFields}
+                              selectedTargetRowIds={selectedTargetRowIds}
+                              setSelectedTargetRowIds={setSelectedTargetRowIds}
+                              onApply={applyCopyToTargets}
+                              onClose={closeCopyPopover}
+                              placement="right"
+                            />
+                          )}
+                        </div>
                         {showOutPickerId === row.id && (
                           <TimePicker
                             variant="attendance"
@@ -829,22 +1377,89 @@ export default function SubcontractorAttendanceLog({
                         )}
                       </td>
 
-                      {/* OT */}
-                      <td className="px-2 py-3 text-center font-mono font-semibold text-slate-800">
-                        {formatDayOt(row.otHours)}
+                      {/* Editable OT */}
+                      <td className="px-1.5 py-2 text-center">
+                        <input
+                          type="text"
+                          disabled={isRowDisabled}
+                          placeholder="00:00"
+                          value={row.otHours && row.otHours !== '00:00' ? row.otHours : ''}
+                          onChange={(e) => updateRow(row.id, 'otHours', e.target.value)}
+                          title="Editable OT (HH:MM)"
+                          className="h-9 w-16 rounded-md border border-slate-200 bg-white px-1.5 text-center text-xs font-mono font-semibold text-slate-800 outline-none focus:ring-1 focus:ring-blue-600 disabled:opacity-45"
+                        />
                       </td>
 
                       {/* Site / Remarks Dropdown */}
-                      <td className="px-2.5 py-2">
-                        <RemarksDropdown
-                          value={row.remarks || ''}
-                          onChange={(val) => updateRow(row.id, 'remarks', val)}
-                          onAddOption={onAddRemarkOption}
-                          options={siteConfig || remarksOptions}
-                          disabled={!hasContractor}
-                          siteVisits={row.siteVisits || []}
-                          className="w-full"
-                        />
+                      <td className="px-2.5 py-2 relative">
+                        <div className="flex items-center gap-1 relative">
+                          <div className="flex-1 min-w-0">
+                            <RemarksDropdown
+                              value={row.remarks || ''}
+                              onChange={(val) => updateRow(row.id, 'remarks', val)}
+                              onAddOption={onAddRemarkOption}
+                              options={siteConfig || remarksOptions}
+                              disabled={isRowDisabled}
+                              siteVisits={row.siteVisits || []}
+                              onEnter={() => {
+                                if (row.remarks?.trim()) openCopyForRow(row, 'remarks', false)
+                              }}
+                              onOpenCopy={() => openCopyForRow(row, 'remarks', false)}
+                              className="w-full"
+                            />
+                          </div>
+                          {!isRowDisabled && row.remarks?.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => openCopyForRow(row, 'remarks', false)}
+                              title="Copy site(s) to other sub-contractors"
+                              aria-label="Copy site to other sub-contractors"
+                              className="h-7 w-7 shrink-0 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-100 flex items-center justify-center transition-all cursor-pointer"
+                            >
+                              <Copy size={13} />
+                            </button>
+                          )}
+                          {copyContext && !copyContext.isMobile && copyContext.rowId === row.id && copyContext.anchor === 'remarks' && (
+                            <SubcontractorCopyPopover
+                              sourceRow={row}
+                              targetRows={rows.filter(
+                                (r) => r.id !== row.id && (r.subcontractorId || r.subcontractorName?.trim())
+                              )}
+                              copyFields={copyFields}
+                              setCopyFields={setCopyFields}
+                              selectedTargetRowIds={selectedTargetRowIds}
+                              setSelectedTargetRowIds={setSelectedTargetRowIds}
+                              onApply={applyCopyToTargets}
+                              onClose={closeCopyPopover}
+                              placement="right"
+                            />
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Rate / Day (Auto Site Override -> Default, Editable) */}
+                      <td className="px-2 py-2">
+                        <div className="space-y-0.5">
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            disabled={isRowDisabled}
+                            placeholder="₹ 0"
+                            value={row.dailyRate}
+                            onChange={(e) => updateRow(row.id, 'dailyRate', e.target.value)}
+                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-mono font-bold text-slate-900 outline-none focus:ring-1 focus:ring-blue-600 disabled:opacity-50"
+                          />
+                          {hasContractor && isAbsent ? (
+                            <span className="block text-[10px] font-mono text-right text-red-600 font-semibold">
+                              Absent (₹0)
+                            </span>
+                          ) : hasContractor && Number(row.dailyRate) > 0 ? (
+                            <span className="block text-[10px] font-mono text-right text-emerald-700 font-semibold">
+                              Wage: {formatINR((isCompany ? Math.max(1, Number(row.manpowerCount || 1)) : 1) * Number(row.dailyRate) * (row.status === 'Half-Day' ? 0.5 : 1))}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
 
                       {/* Food Allowance */}
@@ -854,7 +1469,7 @@ export default function SubcontractorAttendanceLog({
                             <input
                               type="checkbox"
                               checked={row.foodAllowance}
-                              disabled={!hasContractor}
+                              disabled={isRowDisabled}
                               onChange={(e) => updateRow(row.id, 'foodAllowance', e.target.checked)}
                               className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 cursor-pointer"
                             />
@@ -862,14 +1477,25 @@ export default function SubcontractorAttendanceLog({
                             <span>Food</span>
                           </label>
                           {row.foodAllowance && (
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="₹ Amount"
-                              value={row.foodAllowanceAmount}
-                              onChange={(e) => updateRow(row.id, 'foodAllowanceAmount', e.target.value)}
-                              className="h-7 w-full rounded border border-slate-200 bg-white px-2 text-xs font-mono text-slate-800 outline-none focus:border-blue-600"
-                            />
+                            <div className="space-y-1">
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="₹ Amount"
+                                value={row.foodAllowanceAmount}
+                                onChange={(e) => updateRow(row.id, 'foodAllowanceAmount', e.target.value)}
+                                className="h-7 w-full rounded border border-slate-200 bg-white px-2 text-xs font-mono text-slate-800 outline-none focus:border-blue-600"
+                              />
+                              <label className="flex items-center gap-1 text-[10px] text-slate-600 cursor-pointer" title="Deduct company-paid allowance from sub-contractor balance">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(row.deductAllowancesFromPayable)}
+                                  onChange={(e) => updateRow(row.id, 'deductAllowancesFromPayable', e.target.checked)}
+                                  className="h-3 w-3 rounded border-slate-300 text-blue-600"
+                                />
+                                <span>Deduct Bal.</span>
+                              </label>
+                            </div>
                           )}
                         </div>
                       </td>
@@ -881,7 +1507,7 @@ export default function SubcontractorAttendanceLog({
                             <input
                               type="checkbox"
                               checked={row.petrolAllowance}
-                              disabled={!hasContractor}
+                              disabled={isRowDisabled}
                               onChange={(e) => updateRow(row.id, 'petrolAllowance', e.target.checked)}
                               className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 cursor-pointer"
                             />
@@ -919,6 +1545,396 @@ export default function SubcontractorAttendanceLog({
             </table>
           </div>
         </>
+      )}
+
+      {/* Mobile Copy Modal */}
+      {copyContext && copyContext.isMobile && (() => {
+        const sourceRow = rows.find((r) => r.id === copyContext.rowId)
+        const targetRows = rows.filter(
+          (r) => r.id !== copyContext.rowId && (r.subcontractorId || r.subcontractorName?.trim())
+        )
+        const allSelected =
+          targetRows.length > 0 && targetRows.every((r) => selectedTargetRowIds.includes(r.id))
+        return (
+          <Modal
+            isOpen={true}
+            onClose={closeCopyPopover}
+            title={`Copy Details From ${sourceRow?.subcontractorName || 'Row'}`}
+            size="md"
+          >
+            <div className="p-4 sm:p-5 space-y-4 bg-white">
+              <div className="grid grid-cols-3 gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-2.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={copyFields.inTime}
+                    disabled={!sourceRow?.inTime}
+                    onChange={(e) => setCopyFields((f) => ({ ...f, inTime: e.target.checked }))}
+                    className="h-4 w-4 rounded text-blue-600"
+                  />
+                  <span>In Time</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={copyFields.outTime}
+                    disabled={!sourceRow?.outTime}
+                    onChange={(e) => setCopyFields((f) => ({ ...f, outTime: e.target.checked }))}
+                    className="h-4 w-4 rounded text-blue-600"
+                  />
+                  <span>Out Time</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={copyFields.remarks}
+                    disabled={!sourceRow?.remarks?.trim()}
+                    onChange={(e) => setCopyFields((f) => ({ ...f, remarks: e.target.checked }))}
+                    className="h-4 w-4 rounded text-blue-600"
+                  />
+                  <span>Site</span>
+                </label>
+              </div>
+
+              {targetRows.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Add more rows first or use <strong>Bulk Add Site</strong> to add multiple sub-contractors at once.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-600">Select Sub-Contractors</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedTargetRowIds(allSelected ? [] : targetRows.map((r) => r.id))
+                      }
+                      className="text-xs font-bold text-blue-600"
+                    >
+                      {allSelected ? 'Deselect All' : 'Select All'}
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    {targetRows.map((t) => {
+                      const checked = selectedTargetRowIds.includes(t.id)
+                      return (
+                        <label key={t.id} className="flex items-center gap-2.5 px-3 py-2 text-sm text-slate-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedTargetRowIds((prev) =>
+                                prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]
+                              )
+                            }
+                            className="h-4 w-4 rounded text-blue-600"
+                          />
+                          <span className="flex-1 truncate font-medium">{t.subcontractorName}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={closeCopyPopover}
+                  className="h-9 px-4 rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={applyCopyToTargets}
+                  disabled={
+                    selectedTargetRowIds.length === 0 ||
+                    (!copyFields.inTime && !copyFields.outTime && !copyFields.remarks)
+                  }
+                  className="h-9 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold font-heading disabled:opacity-50"
+                >
+                  Apply ({selectedTargetRowIds.length})
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )
+      })()}
+
+      {/* Bulk Add Multiple Sub-Contractors to One Site Modal */}
+      {showBulkModal && (
+        <Modal
+          isOpen={true}
+          onClose={() => setShowBulkModal(false)}
+          title={`Bulk Add Sub-Contractors for ${format(parseISO(selectedDate), 'dd MMM yyyy')}`}
+          size="lg"
+        >
+          <div className="p-5 sm:p-6 space-y-4 bg-white">
+            {/* Shared Site & Shift Timings */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+              <div className="sm:col-span-5">
+                <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
+                  Site / Remarks
+                </label>
+                <RemarksDropdown
+                  value={bulkForm.remarks}
+                  onChange={(val) => setBulkForm((f) => ({ ...f, remarks: val }))}
+                  onAddOption={onAddRemarkOption}
+                  options={siteConfig || remarksOptions}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="sm:col-span-3 relative">
+                <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
+                  Shared In Time
+                </label>
+                <TimeEditableCell
+                  value={bulkForm.inTime}
+                  onChange={(time) => setBulkForm((f) => ({ ...f, inTime: time }))}
+                  onShowPicker={() => setShowBulkInPicker((p) => !p)}
+                  backgroundColor="#e8f4f8"
+                  rowIdx={0}
+                  field="inTime"
+                  scope="sub-bulk"
+                />
+                {showBulkInPicker && (
+                  <TimePicker
+                    variant="attendance"
+                    value={bulkForm.inTime || '09:00'}
+                    onChange={(time) => setBulkForm((f) => ({ ...f, inTime: time }))}
+                    onClose={() => setShowBulkInPicker(false)}
+                  />
+                )}
+              </div>
+
+              <div className="sm:col-span-3 relative">
+                <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
+                  Shared Out Time
+                </label>
+                <TimeEditableCell
+                  value={bulkForm.outTime}
+                  onChange={(time) => setBulkForm((f) => ({ ...f, outTime: time }))}
+                  onShowPicker={() => setShowBulkOutPicker((p) => !p)}
+                  backgroundColor="#fff4e8"
+                  rowIdx={0}
+                  field="outTime"
+                  placeholder="06:00 PM"
+                  scope="sub-bulk"
+                />
+                {showBulkOutPicker && (
+                  <TimePicker
+                    variant="attendance"
+                    value={bulkForm.outTime || '18:00'}
+                    onChange={(time) => setBulkForm((f) => ({ ...f, outTime: time }))}
+                    onClose={() => setShowBulkOutPicker(false)}
+                  />
+                )}
+              </div>
+
+              <div className="sm:col-span-1 flex flex-col justify-end pb-1">
+                <span className="text-[10px] font-semibold uppercase text-slate-500">OT</span>
+                <span className="text-xs font-mono font-bold text-slate-900">
+                  {formatDayOt(calcOT(bulkForm.inTime, bulkForm.outTime, selectedDate, selectedDate, 8))}
+                </span>
+              </div>
+
+              {/* Optional shared Food / Petrol */}
+              <div className="sm:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={bulkForm.foodAllowance}
+                      onChange={(e) => setBulkForm((f) => ({ ...f, foodAllowance: e.target.checked }))}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                    />
+                    <Utensils size={12} className="text-amber-600" />
+                    <span>Food Allowance</span>
+                  </label>
+                  {bulkForm.foodAllowance && (
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="₹ per row"
+                      value={bulkForm.foodAllowanceAmount}
+                      onChange={(e) => setBulkForm((f) => ({ ...f, foodAllowanceAmount: e.target.value }))}
+                      className="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-mono text-slate-800 outline-none focus:ring-1 focus:ring-blue-600"
+                    />
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={bulkForm.petrolAllowance}
+                      onChange={(e) => setBulkForm((f) => ({ ...f, petrolAllowance: e.target.checked }))}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                    />
+                    <Fuel size={12} className="text-emerald-600" />
+                    <span>Petrol Allowance</span>
+                  </label>
+                  {bulkForm.petrolAllowance && (
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="₹ per row"
+                      value={bulkForm.petrolAllowanceAmount}
+                      onChange={(e) => setBulkForm((f) => ({ ...f, petrolAllowanceAmount: e.target.value }))}
+                      className="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-mono text-slate-800 outline-none focus:ring-1 focus:ring-blue-600"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Sub-Contractor Picker */}
+            <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={bulkSearch}
+                    onChange={(e) => setBulkSearch(e.target.value)}
+                    placeholder="Filter sub-contractors by name or trade..."
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-600"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'individual', label: 'Individuals' },
+                    { id: 'company', label: 'Companies' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setBulkTypeFilter(tab.id)}
+                      className={`h-8 px-2.5 rounded-md text-xs font-semibold border cursor-pointer ${
+                        bulkTypeFilter === tab.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const visibleKeys = filteredBulkOptions.map((o) => o.key)
+                      const allVisibleSelected =
+                        visibleKeys.length > 0 && visibleKeys.every((k) => bulkSelectedKeys.includes(k))
+                      if (allVisibleSelected) {
+                        setBulkSelectedKeys((prev) => prev.filter((k) => !visibleKeys.includes(k)))
+                      } else {
+                        setBulkSelectedKeys((prev) => Array.from(new Set([...prev, ...visibleKeys])))
+                      }
+                    }}
+                    className="h-8 px-2.5 rounded-md border border-blue-200 bg-blue-50 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                  >
+                    Select Visible
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                {filteredBulkOptions.length === 0 ? (
+                  <p className="p-4 text-center text-xs text-slate-500">
+                    No matching active sub-contractors found.
+                  </p>
+                ) : (
+                  filteredBulkOptions.map((item) => {
+                    const checked = bulkSelectedKeys.includes(item.key)
+                    return (
+                      <div
+                        key={item.key}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
+                          checked ? 'bg-blue-50/60' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setBulkSelectedKeys((prev) =>
+                                prev.includes(item.key)
+                                  ? prev.filter((k) => k !== item.key)
+                                  : [...prev, item.key]
+                              )
+                            }
+                            className="h-4 w-4 rounded text-blue-600"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 truncate">
+                              {item.salutation ? `${item.salutation}. ` : ''}
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {item.isLegacy
+                                ? 'Saved Name'
+                                : item.contractorType === 'company'
+                                  ? 'Company / Firm'
+                                  : 'Individual Worker'}
+                              {item.specialization ? ` · ${item.specialization}` : ''}
+                            </p>
+                          </div>
+                        </label>
+
+                        {checked && item.contractorType === 'company' && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-medium text-slate-600">Manpower:</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={bulkManpowerMap[item.key] || 1}
+                              onChange={(e) =>
+                                setBulkManpowerMap((prev) => ({
+                                  ...prev,
+                                  [item.key]: Math.max(1, parseInt(e.target.value || '1', 10) || 1)
+                                }))
+                              }
+                              className="h-8 w-16 rounded border border-blue-200 bg-white px-2 text-center text-xs font-mono font-bold text-slate-900 outline-none"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
+              <span className="text-xs font-medium text-slate-600">
+                Selected: <strong className="font-mono text-slate-900">{bulkSelectedKeys.length}</strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkModal(false)}
+                  className="h-9 px-4 rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyBulkAdd}
+                  disabled={bulkSelectedKeys.length === 0}
+                  className="h-9 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-bold font-heading shadow-sm active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                >
+                  Add {bulkSelectedKeys.length || ''} to Attendance Sheet
+                </button>
+              </div>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Reset Confirmation Modal */}

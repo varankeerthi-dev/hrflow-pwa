@@ -1234,28 +1234,34 @@ function ModalTimeInput({ value, onChange, placeholder = "09:00 AM", backgroundC
   )
 }
 
-export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigAllowance, onDirtyChange }) {
+export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigAllowance, onDirtyChange, enableSubcontractor: enableSubcontractorProp }) {
   const { user } = useAuth()
   const { employees, loading: empLoading } = useEmployees(user?.orgId, false)
   const { fetchByDate, upsertAttendance, deleteByDate, loading: attLoading, fetchRange, deleteIndividualAttendance } = useAttendance(user?.orgId)
 
+  const [enableSubcontractorOrg, setEnableSubcontractorOrg] = useState(true)
+  const isSubcontractorEnabled = enableSubcontractorProp !== undefined ? enableSubcontractorProp !== false : enableSubcontractorOrg
+
   const [activeSubTab, setActiveSubTab] = useState(
-    defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'subcontractor-log'
+    defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || (defaultSubTab === 'subcontractor-log' && isSubcontractorEnabled)
       ? defaultSubTab
       : 'attendance'
   ) // 'attendance' | 'grid' | 'monthly-summary' | 'subcontractor-log' | 'reports'
+  const resolvedSubTab = (!isSubcontractorEnabled && activeSubTab === 'subcontractor-log') ? 'attendance' : activeSubTab
 
   useEffect(() => {
-    if (defaultSubTab && (defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'subcontractor-log' || defaultSubTab === 'attendance')) {
+    if (defaultSubTab && (defaultSubTab === 'reports' || defaultSubTab === 'grid' || defaultSubTab === 'monthly-summary' || defaultSubTab === 'attendance' || (defaultSubTab === 'subcontractor-log' && isSubcontractorEnabled))) {
       setActiveSubTab(defaultSubTab)
+    } else if (defaultSubTab === 'subcontractor-log' && !isSubcontractorEnabled) {
+      setActiveSubTab('attendance')
     }
-  }, [defaultSubTab])
+  }, [defaultSubTab, isSubcontractorEnabled])
 
   useEffect(() => {
     if (onSubTabChange) {
-      onSubTabChange(activeSubTab)
+      onSubTabChange(resolvedSubTab)
     }
-  }, [activeSubTab, onSubTabChange])
+  }, [resolvedSubTab, onSubTabChange])
   const [reportsView, setReportsView] = useState('timeline') // 'timeline' or 'excel'
   const [compactMode, setCompactMode] = useState(false)
   const [selectedDate, setSelectedDate] = useState(formatDateForInput(new Date()))
@@ -1385,6 +1391,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
         setRemarksOptions(finalRemarks)
         setSiteConfig({ regular: finalRegular, rare: finalRare })
         setEnableSiteVisits(data.enableSiteVisits !== false)
+        setEnableSubcontractorOrg(data.enableSubcontractor !== false)
         setRemarksLabel(data.remarksLabel || 'Site / Remarks')
       }
     }
@@ -1790,6 +1797,11 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
 
   const [showWarning, setShowWarning] = useState(false)
   const [showResetWarning, setShowResetWarning] = useState(false)
+  const [showBulkOtModal, setShowBulkOtModal] = useState(false)
+  const [bulkOtAction, setBulkOtAction] = useState('reset') // 'reset' | 'custom' | 'recalc'
+  const [bulkOtValue, setBulkOtValue] = useState('00:00')
+  const [bulkOtScope, setBulkOtScope] = useState('all') // 'all' | 'selected'
+  const [bulkOtEmpIds, setBulkOtEmpIds] = useState([])
   const [leaveOverrideTarget, setLeaveOverrideTarget] = useState(null)
   const [leaveOverrideReason, setLeaveOverrideReason] = useState('')
   const [pendingRemoval, setPendingRemoval] = useState(null)
@@ -2525,7 +2537,12 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
         }
       }
 
+      if (field === 'otHours') {
+        updated.otManual = true
+      }
+
       if (['inTime', 'outTime', 'inDate', 'outDate', 'shiftType'].includes(field)) {
+        updated.otManual = false
         updated.otHours = calcOT(
           updated.inTime, 
           updated.outTime, 
@@ -3067,6 +3084,59 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
     }
   }
 
+  const normalizeOtTime = (raw) => {
+    const clean = String(raw || '').trim()
+    if (!clean) return '00:00'
+    const colonMatch = clean.match(/^(\d{1,2}):(\d{1,2})$/)
+    if (colonMatch) {
+      const h = Math.min(24, Math.max(0, parseInt(colonMatch[1], 10) || 0))
+      const m = Math.min(59, Math.max(0, parseInt(colonMatch[2], 10) || 0))
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+    }
+    const num = Number(clean)
+    if (Number.isFinite(num) && num >= 0) {
+      const h = Math.min(24, Math.floor(num))
+      const m = Math.round((num - h) * 60)
+      return `${String(h).padStart(2, '0')}:${String(Math.min(59, m)).padStart(2, '0')}`
+    }
+    return '00:00'
+  }
+
+  const handleOpenBulkOtModal = () => {
+    const eligible = rows.filter(
+      (r) => r.employeeId && !r.isPlaceholder && !r.isAbsent && r.status !== 'SunHoliday' && r.status !== 'Off Day'
+    )
+    setBulkOtScope('all')
+    setBulkOtAction('reset')
+    setBulkOtValue('00:00')
+    setBulkOtEmpIds(eligible.map((r) => r.employeeId))
+    setShowBulkOtModal(true)
+  }
+
+  const handleApplyBulkOt = () => {
+    const targetAll = bulkOtScope === 'all'
+    const normalizedCustom = normalizeOtTime(bulkOtValue)
+    setDirty(true)
+    setSaved(false)
+    setRows((prev) =>
+      prev.map((r) => {
+        if (!r.employeeId || r.isPlaceholder || r.isAbsent || r.status === 'SunHoliday' || r.status === 'Off Day') {
+          return r
+        }
+        if (!targetAll && !bulkOtEmpIds.includes(r.employeeId)) return r
+        if (bulkOtAction === 'reset') {
+          return { ...r, otHours: '00:00', otManual: true }
+        }
+        if (bulkOtAction === 'custom') {
+          return { ...r, otHours: normalizedCustom, otManual: true }
+        }
+        const recalc = calcOT(r.inTime, r.outTime, r.inDate, r.outDate, r.minDailyHours || 8)
+        return { ...r, otHours: recalc, otManual: false }
+      })
+    )
+    setShowBulkOtModal(false)
+  }
+
   // Handle Reset All
   const handleResetAll = async () => {
     if (!rows.length) {
@@ -3101,11 +3171,11 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
 
   return (
     <div className="module-layout-root flex flex-col h-full gap-3 pb-20" style={{ fontFamily: "'Inter', sans-serif" }}>
-      {activeSubTab === 'monthly-summary' ? (
+      {resolvedSubTab === 'monthly-summary' ? (
         <div className="flex-1 min-h-0 overflow-hidden rounded-[12px] border border-gray-100 bg-white shadow-sm">
           <SalarySlipTab attendanceMonthlySummaryOnly />
         </div>
-      ) : activeSubTab === 'subcontractor-log' ? (
+      ) : resolvedSubTab === 'subcontractor-log' ? (
         <div className="flex-1 min-h-0 overflow-hidden rounded-[12px] border border-gray-100 bg-white p-3 sm:p-4 shadow-sm">
           <SubcontractorAttendanceLog
             siteConfig={siteConfig}
@@ -3114,11 +3184,11 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             isHolidayDate={isHolidayDate}
           />
         </div>
-      ) : activeSubTab === 'grid' ? (
+      ) : resolvedSubTab === 'grid' ? (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white rounded-xl border border-gray-100 p-4">
           <SummaryTab defaultSubTab="monthlyView" hideMainTabs={true} />
         </div>
-      ) : activeSubTab === 'attendance' ? (
+      ) : resolvedSubTab === 'attendance' ? (
         <>
           <div className="md:hidden flex flex-col gap-3">
             <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
@@ -3131,7 +3201,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
               {isSelectedFutureDate && <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Attendance cannot be entered for future dates.</div>}
               {(isSunday || isConfiguredHoliday) && <div className="flex items-center justify-end gap-3 pt-3"><span className={`text-[11px] font-semibold uppercase tracking-wide ${isSunday ? 'text-orange-600' : 'text-purple-600'}`}>{isSunday ? 'Sunday' : 'Holiday'}</span><button onClick={handleMarkAllHoliday} disabled={saving || !rows.length || isSelectedFutureDate} className="min-h-10 px-3 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-semibold disabled:opacity-50">{saving ? 'Marking…' : 'Mark all holiday'}</button></div>}
             </div>
-            <div className="grid grid-cols-2 gap-2"><button onClick={handleAddRow} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"><Plus size={15} /> Add row</button><button onClick={handleGenerate} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">Generate active</button></div>
+            <div className="grid grid-cols-3 gap-2"><button onClick={handleAddRow} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"><Plus size={15} /> Add row</button><button onClick={handleOpenBulkOtModal} disabled={!rows.length || isSelectedFutureDate} className="min-h-11 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"><Clock size={14} /> Reset/Set OT</button><button onClick={handleGenerate} disabled={isSelectedFutureDate} className="min-h-11 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">Generate active</button></div>
             <div className="grid grid-cols-3 gap-2"><div className="rounded-lg bg-green-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-green-700">Present</div><div className="text-lg font-bold text-green-800">{rows.filter(r => !r.isAbsent && !r.sundayHoliday && r.status !== 'Off Day' && r.status !== 'Half-Day' && !r.isHalfDay && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-red-50 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-red-700">Absent</div><div className="text-lg font-bold text-red-800">{rows.filter(r => r.isAbsent && !r.isPlaceholder).length}</div></div><div className="rounded-lg bg-gray-100 px-2 py-2 text-center"><div className="text-[10px] uppercase tracking-wide text-gray-600">Total</div><div className="text-lg font-bold text-gray-800">{rows.filter(r => !r.isPlaceholder).length}</div></div></div>
             <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-100/80 p-1"><span className="pl-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Roster view</span><div className="flex items-center gap-1"><button type="button" onClick={() => setCompactMode(false)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${!compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={!compactMode}><LayoutGrid size={13} /> Cards</button><button type="button" onClick={() => setCompactMode(true)} className={`flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold ${compactMode ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`} aria-pressed={compactMode}><List size={13} /> Compact</button></div></div>
             <div className={compactMode ? 'divide-y divide-gray-100' : 'flex flex-col gap-3'}>{empLoading ? <div className="bg-white rounded-xl border border-gray-200 py-16 flex justify-center"><Spinner /></div> : rows.length === 0 ? <div className="bg-white rounded-xl border border-dashed border-gray-300 py-16 text-center text-sm text-gray-400">Generate active employees to begin.</div> : rows.map((row, idx) => {
@@ -3243,7 +3313,7 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             </div>
             
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              {/* Card for Reset and Add Row */}
+              {/* Card for Reset, Bulk OT and Add Row */}
               <div className="flex items-center gap-2 bg-[#361f1b] p-1 rounded-lg shadow-sm border border-[#4a2b26]">
                 <button 
                   onClick={() => setShowResetWarning(true)} 
@@ -3251,6 +3321,16 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                   className="h-8 px-3 text-red-200 font-medium rounded-md text-[11px] hover:bg-red-900/30 transition-all flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed font-body" 
                 >
                   <Trash2 size={13} /> Reset All
+                </button>
+                <div className="w-[1px] h-4 bg-[#4a2b26]"></div>
+                <button
+                  type="button"
+                  onClick={handleOpenBulkOtModal}
+                  disabled={!rows.length || saving || isSelectedFutureDate}
+                  title="Reset or set OT time for all or specific employees"
+                  className="h-8 px-3 text-amber-200 font-medium rounded-md text-[11px] hover:bg-white/10 transition-all flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed font-body"
+                >
+                  <Clock size={13} /> Reset / Set OT
                 </button>
                 <div className="w-[1px] h-4 bg-[#4a2b26]"></div>
                 <button 
@@ -3407,12 +3487,24 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
                           </div>
                         </td>
                         <td className="px-1.5 text-center align-middle font-medium text-gray-900 text-sm tabular-nums font-body">
-                          {(() => {
-                            if (!row.otHours || row.otHours === '00:00') return ''
-                            const [h, m] = row.otHours.split(':').map(Number)
-                            const totalMins = (h || 0) * 60 + (m || 0)
-                            return totalMins >= 30 ? row.otHours : ''
-                          })()}
+                          <input
+                            type="text"
+                            value={row.otHours && row.otHours !== '00:00' ? row.otHours : ''}
+                            disabled={row.isAbsent || row.status === 'SunHoliday' || row.status === 'Off Day' || !row.employeeId || (isLeaveProtected(row) && !row.leaveOverride?.confirmed)}
+                            placeholder="00:00"
+                            onChange={(e) => updateRow(row.employeeId, 'otHours', e.target.value)}
+                            onBlur={(e) => {
+                              if (row.employeeId && e.target.value.trim()) {
+                                updateRow(row.employeeId, 'otHours', normalizeOtTime(e.target.value))
+                              }
+                            }}
+                            title="Click to edit OT (HH:MM) manually"
+                            className={`h-7 w-14 rounded border text-center text-xs font-mono outline-none transition-colors disabled:opacity-35 ${
+                              row.otManual
+                                ? 'border-amber-300 bg-amber-50/70 font-bold text-amber-800'
+                                : 'border-transparent bg-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white text-gray-900'
+                            }`}
+                          />
                         </td>
                         <td className="px-2 py-1 align-middle">
                           <div className="relative min-w-0 flex items-center gap-1.5">
@@ -4386,6 +4478,142 @@ export default function AttendanceTab({ defaultSubTab, onSubTabChange, onConfigA
             </div>
           )}
         </div>
+      )}
+
+      {/* Bulk Reset / Modify OT Modal */}
+      {showBulkOtModal && (
+        <Modal isOpen={true} onClose={() => setShowBulkOtModal(false)} title="Reset or Modify OT Time" size="lg">
+          <div className="p-5 sm:p-6 space-y-4 bg-white">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-800 font-body">
+                1. Choose OT Action
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  { id: 'reset', label: 'Reset OT to 00:00' },
+                  { id: 'custom', label: 'Set Custom OT (HH:MM)' },
+                  { id: 'recalc', label: 'Recalculate from In/Out' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setBulkOtAction(opt.id)}
+                    className={`h-9 px-3 rounded-md border text-xs font-bold font-heading cursor-pointer ${
+                      bulkOtAction === opt.id
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {bulkOtAction === 'custom' && (
+                <div className="pt-2">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Custom OT Time (e.g. 02:00 or 01:30)
+                  </label>
+                  <input
+                    type="text"
+                    value={bulkOtValue}
+                    onChange={(e) => setBulkOtValue(e.target.value)}
+                    placeholder="02:00"
+                    className="h-9 w-40 rounded-md border border-slate-200 bg-white px-3 text-sm font-mono text-slate-900 outline-none focus-visible:ring-1 focus-visible:ring-blue-600"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <label className="block text-sm font-medium text-slate-800 font-body">
+                2. Apply To
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: 'all', label: 'All Present Employees' },
+                  { id: 'selected', label: 'Specific Employees' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setBulkOtScope(opt.id)}
+                    className={`h-9 px-3 rounded-md border text-xs font-bold font-heading cursor-pointer ${
+                      bulkOtScope === opt.id
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {bulkOtScope === 'selected' && (() => {
+                const eligible = rows.filter(
+                  (r) => r.employeeId && !r.isPlaceholder && !r.isAbsent && r.status !== 'SunHoliday' && r.status !== 'Off Day'
+                )
+                const allSelected = eligible.length > 0 && eligible.every((r) => bulkOtEmpIds.includes(r.employeeId))
+                return (
+                  <div className="space-y-2 pt-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">Select Employees ({bulkOtEmpIds.length}/{eligible.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => setBulkOtEmpIds(allSelected ? [] : eligible.map((r) => r.employeeId))}
+                        className="font-bold text-blue-600 cursor-pointer"
+                      >
+                        {allSelected ? 'Deselect All' : 'Select All'}
+                      </button>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                      {eligible.map((empRow) => {
+                        const checked = bulkOtEmpIds.includes(empRow.employeeId)
+                        return (
+                          <label key={empRow.employeeId} className="flex items-center justify-between px-3 py-1.5 text-xs text-slate-800 cursor-pointer hover:bg-slate-50">
+                            <span className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setBulkOtEmpIds((prev) =>
+                                    prev.includes(empRow.employeeId)
+                                      ? prev.filter((id) => id !== empRow.employeeId)
+                                      : [...prev, empRow.employeeId]
+                                  )
+                                }
+                                className="h-3.5 w-3.5 rounded text-blue-600"
+                              />
+                              <span className="font-semibold">{empRow.name}</span>
+                            </span>
+                            <span className="font-mono text-slate-500">Current OT: {empRow.otHours || '00:00'}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowBulkOtModal(false)}
+                className="h-9 px-4 rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyBulkOt}
+                disabled={bulkOtScope === 'selected' && bulkOtEmpIds.length === 0}
+                className="h-9 px-6 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold font-heading disabled:opacity-50"
+              >
+                Apply OT Change
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Reset Warning Modal */}

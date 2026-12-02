@@ -39,6 +39,47 @@ function sanitizeWorkers(rawWorkers) {
     .filter(Boolean)
 }
 
+function sanitizeSiteRates(rawSiteRates) {
+  if (!Array.isArray(rawSiteRates)) return []
+  const seen = new Set()
+  return rawSiteRates
+    .map((entry) => {
+      const siteName = String(entry?.siteName || '').trim()
+      const dailyRate = Math.max(0, Number(entry?.dailyRate || 0))
+      if (!siteName || seen.has(siteName.toLowerCase())) return null
+      seen.add(siteName.toLowerCase())
+      return {
+        siteName,
+        dailyRate: Number.isFinite(dailyRate) ? dailyRate : 0
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * Resolves effective per-day salary/wage rate for a sub-contractor at a given site.
+ * Priority: exact site override -> default profile dailyRate -> 0.
+ */
+export function resolveContractorDailyRate(contractor, siteOrRemarks = '') {
+  if (!contractor) return 0
+  const siteRates = Array.isArray(contractor.siteRates) ? contractor.siteRates : []
+  const rawSiteTokens = String(siteOrRemarks || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+  for (const token of rawSiteTokens) {
+    const match = siteRates.find(
+      (sr) => sr.siteName && sr.siteName.trim().toLowerCase() === token.toLowerCase()
+    )
+    if (match && Number(match.dailyRate) > 0) {
+      return Number(match.dailyRate)
+    }
+  }
+
+  return Math.max(0, Number(contractor.dailyRate || 0)) || 0
+}
+
 /**
  * Hook to manage multi-tenant Sub-Contractors for an organization.
  * Automatically synchronizes with organisations/{orgId}/subcontractors
@@ -186,6 +227,9 @@ export function useSubcontractors(orgId, user) {
         emergencyContact: (contractorData.emergencyContact || '').trim(),
         bloodGroup: (contractorData.bloodGroup || '').trim(),
         specialization: (contractorData.specialization || '').trim(),
+        dailyRate: Math.max(0, Number(contractorData.dailyRate || 0)) || 0,
+        siteRates: sanitizeSiteRates(contractorData.siteRates),
+        tdsPercent: Math.max(0, Math.min(100, Number(contractorData.tdsPercent || 0) || 0)),
         status,
         statusEffectiveDate,
         statusHistory,

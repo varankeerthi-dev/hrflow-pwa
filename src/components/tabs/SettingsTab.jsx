@@ -615,6 +615,7 @@ export default function SettingsTab({ initialSubTab }) {
     expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
     companyAccounts: DEFAULT_COMPANY_ACCOUNTS,
     enableSiteRemarksInExpenseAdvance: true,
+    enableSubcontractor: true,
     enableSiteVisits: true,
     remarksLabel: 'Site',
     siteConfig: { regular: [], rare: [] },
@@ -1273,6 +1274,7 @@ export default function SettingsTab({ initialSubTab }) {
               : prev.expenseCategories,
             companyAccounts: Array.isArray(data.companyAccounts) && data.companyAccounts.length > 0 ? data.companyAccounts : prev.companyAccounts,
             enableSiteRemarksInExpenseAdvance: data.enableSiteRemarksInExpenseAdvance !== false,
+            enableSubcontractor: data.enableSubcontractor !== false,
             enableSiteVisits: data.enableSiteVisits !== false,
             remarksLabel: data.remarksLabel || 'Site',
             remarksOptions: [...new Set([...finalRegular, ...finalRare])],
@@ -2489,6 +2491,7 @@ export default function SettingsTab({ initialSubTab }) {
           ...data,
           name: data.name || prev.name,
           enableSiteRemarksInExpenseAdvance: data.enableSiteRemarksInExpenseAdvance !== false,
+          enableSubcontractor: data.enableSubcontractor !== false,
           enableSiteVisits: data.enableSiteVisits !== false,
           remarksLabel: data.remarksLabel || 'Site',
           remarksOptions: [...new Set([...finalRegular, ...finalRare])],
@@ -4836,7 +4839,7 @@ export default function SettingsTab({ initialSubTab }) {
 
 
                 {/* Expense & Advance Site Remarks Toggle */}
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-100 space-y-3">
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       type="checkbox"
@@ -4847,6 +4850,19 @@ export default function SettingsTab({ initialSubTab }) {
                     <span>
                       <strong className="block text-[12px] font-semibold text-slate-800">Enable Site Name in Expense & Advance Remarks</strong>
                       <small className="mt-0.5 block text-[11px] leading-tight text-slate-500">Allow users to select site names for remarks when choosing Petrol or site-related expense categories.</small>
+                    </span>
+                  </label>
+
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={orgSettings.enableSubcontractor !== false}
+                      onChange={e => setOrgSettings(s => ({ ...s, enableSubcontractor: e.target.checked }))}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>
+                      <strong className="block text-[12px] font-semibold text-slate-800">Do you deal with Sub-Contractors?</strong>
+                      <small className="mt-0.5 block text-[11px] leading-tight text-slate-500">Checked by default. Uncheck to hide Sub-Contractor Attendance and reports across the workspace.</small>
                     </span>
                   </label>
                 </div>

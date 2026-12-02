@@ -4,6 +4,8 @@ import {
   collection,
   doc,
   addDoc,
+  getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
@@ -14,10 +16,11 @@ import {
 
 /**
  * Real-time hook for sub-contractor bills and direct site expenses
- * stored under organisations/{orgId}/subcontractor_bills.
+ * stored under organisations/{orgId}/subcontractor_bills (plus 30-day trash).
  */
 export function useSubcontractorBills(orgId, user) {
   const [bills, setBills] = useState([])
+  const [deletedBills, setDeletedBills] = useState([])
   const [loadedOrgId, setLoadedOrgId] = useState(null)
   const [error, setError] = useState(null)
 
@@ -47,7 +50,25 @@ export function useSubcontractorBills(orgId, user) {
       }
     )
 
-    return () => unsubscribe()
+    const delCol = collection(db, 'organisations', orgId, 'deleted_subcontractor_bills')
+    const delQ = query(delCol, orderBy('deletedAtMs', 'desc'))
+    const unsubDeleted = onSnapshot(
+      delQ,
+      (snapshot) => {
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+        setDeletedBills(
+          snapshot.docs
+            .map((d) => ({ deletedDocId: d.id, ...d.data() }))
+            .filter((item) => !item.deletedAtMs || item.deletedAtMs >= cutoff)
+        )
+      },
+      () => {}
+    )
+
+    return () => {
+      unsubscribe()
+      unsubDeleted()
+    }
   }, [orgId])
 
   const effectiveBills = orgId ? bills : []
@@ -78,6 +99,7 @@ export function useSubcontractorBills(orgId, user) {
     const totalAmount = Number((baseAmount + gstAmount).toFixed(2))
     const entryKind = data.entryKind === 'expense' ? 'expense' : 'bill'
     const status = ['Pending', 'Approved', 'Paid'].includes(data.status) ? data.status : 'Pending'
+    const paidByType = ['employee', 'company_account'].includes(data.paidByType) ? data.paidByType : ''
 
     return {
       entryKind,
@@ -94,7 +116,12 @@ export function useSubcontractorBills(orgId, user) {
       remarks: String(data.remarks || '').trim(),
       status,
       paymentDate: status === 'Paid' ? (data.paymentDate || data.date || '') : (data.paymentDate || ''),
-      paymentMode: String(data.paymentMode || '').trim()
+      paymentMode: String(data.paymentMode || '').trim(),
+      paidByType,
+      paidByEmployeeId: paidByType === 'employee' ? String(data.paidByEmployeeId || '') : '',
+      paidByEmployeeName: String(data.paidByEmployeeName || '').trim(),
+      companyAccount: paidByType === 'company_account' ? String(data.companyAccount || '').trim() : '',
+      deductFromPayable: entryKind === 'expense' ? Boolean(data.deductFromPayable) : false
     }
   }
 
@@ -145,21 +172,64 @@ export function useSubcontractorBills(orgId, user) {
   const deleteBill = useCallback(
     async (id, label = '') => {
       if (!orgId || !id) throw new Error('Org ID and Bill ID required')
-      await deleteDoc(doc(db, 'organisations', orgId, 'subcontractor_bills', id))
+      const targetRef = doc(db, 'organisations', orgId, 'subcontractor_bills', id)
+      const snap = await getDoc(targetRef)
+      if (snap.exists()) {
+        await setDoc(doc(db, 'organisations', orgId, 'deleted_subcontractor_bills', id), {
+          ...snap.data(),
+          originalId: id,
+          deletedAt: serverTimestamp(),
+          deletedAtMs: Date.now(),
+          deletedBy: user?.name || user?.email || 'User',
+          deletedById: user?.uid || null
+        })
+      }
+      await deleteDoc(targetRef)
       await emitAudit(
         'Delete Sub-Contractor Bill/Expense',
-        `Deleted sub-contractor bill/expense${label ? `: ${label}` : ` (${id})`}`
+        `Moved sub-contractor bill/expense to Recently Deleted${label ? `: ${label}` : ` (${id})`}`
       )
     },
-    [orgId, emitAudit]
+    [orgId, user, emitAudit]
+  )
+
+  const restoreBill = useCallback(
+    async (deletedDocId) => {
+      if (!orgId || !deletedDocId) throw new Error('Org ID and Deleted ID required')
+      const delRef = doc(db, 'organisations', orgId, 'deleted_subcontractor_bills', deletedDocId)
+      const snap = await getDoc(delRef)
+      if (!snap.exists()) throw new Error('Deleted record no longer exists')
+      const {
+        deletedAt: _da,
+        deletedAtMs: _dm,
+        deletedBy: _db,
+        deletedById: _dbi,
+        originalId,
+        ...restoredData
+      } = snap.data()
+      const restoreId = originalId || deletedDocId
+      await setDoc(doc(db, 'organisations', orgId, 'subcontractor_bills', restoreId), {
+        ...restoredData,
+        restoredAt: serverTimestamp(),
+        restoredBy: user?.name || user?.email || 'User'
+      })
+      await deleteDoc(delRef)
+      await emitAudit(
+        'Restore Sub-Contractor Bill/Expense',
+        `Restored ${restoredData.entryKind || 'bill'} ${restoredData.billNo || restoreId} for ${restoredData.subcontractorName || ''}`
+      )
+    },
+    [orgId, user, emitAudit]
   )
 
   return {
     bills: effectiveBills,
+    deletedBills: orgId ? deletedBills : [],
     loading,
     error,
     addBill,
     updateBill,
-    deleteBill
+    deleteBill,
+    restoreBill
   }
 }

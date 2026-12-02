@@ -1759,6 +1759,7 @@ export default function SalarySlipTab({ defaultSummarySubTab = 'overview', defau
               adv = empAdvances.reduce((s, a) => s + Number(a.amount || 0), 0),
               reimb = allExpensesInMonth.filter(a => {
                 if (a.hrApproval !== 'Approved') return false;
+                if (a.deductFromPayroll === true && a.isDeductible === true && !isMedicalClaim(a)) return false;
                 const payerId = (a.paidByEmployeeId && a.paidByEmployeeId !== a.employeeId) ? a.paidByEmployeeId : a.employeeId;
                 if (payerId !== emp.id) return false;
                 const benId = a.beneficiaryEmployeeId || (a.paidTo && a.paidToType === 'employee' ? a.paidTo : null) || (a.paidByEmployeeId && a.paidByEmployeeId !== a.employeeId ? a.employeeId : null) || a.employeeId;
@@ -2401,7 +2402,7 @@ export default function SalarySlipTab({ defaultSummarySubTab = 'overview', defau
           const matchesPayer = (targetEmpId && payerId === targetEmpId) || (empIdStr && payerId === empIdStr) || (empCodeStr && payerId === empCodeStr);
           const matchesBen = (targetEmpId && benId === targetEmpId) || (empIdStr && benId === empIdStr) || (empCodeStr && benId === empCodeStr);
           if (!matchesDirect && !matchesPayer && !matchesBen) return false;
-          if (a.type === 'Advance') {
+          if (a.type === 'Advance' || (a.type === 'Expense' && a.deductFromPayroll === true && a.isDeductible === true && !isMedicalClaim(a))) {
             return isAdvanceDeductibleInPayrollMonth(a, selectedMonth, salaryDate);
           }
           return a.date >= sd && a.date <= ed;
@@ -2420,9 +2421,10 @@ export default function SalarySlipTab({ defaultSummarySubTab = 'overview', defau
         ).trim();
         return (targetEmpId && benId === targetEmpId) || (empIdStr && benId === empIdStr) || (empCodeStr && benId === empCodeStr);
       }).reduce((s, a) => s + Number(a.amount), 0);
-      const adv = allAE.filter(a => a.type === 'Advance').reduce((s, a) => s + Number(a.amount), 0);
+      const adv = allAE.filter(a => a.type === 'Advance' || (a.type === 'Expense' && a.deductFromPayroll === true && a.isDeductible === true && !isMedicalClaim(a))).reduce((s, a) => s + Number(a.amount), 0);
       const reimb = allAE.filter(a => {
         if (a.type !== 'Expense' || a.hrApproval !== 'Approved') return false;
+        if (a.deductFromPayroll === true && a.isDeductible === true && !isMedicalClaim(a)) return false;
         const payerId = String(a.paidByEmployeeId || a.employeeId || '').trim();
         const matchesPayer = (targetEmpId && payerId === targetEmpId) || (empIdStr && payerId === empIdStr) || (empCodeStr && payerId === empCodeStr);
         if (!matchesPayer) return false;

@@ -1,6 +1,9 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
+import { doc, getDoc } from 'firebase/firestore'
+import { db } from '../../lib/firebase'
 import { useAuth } from '../../hooks/useAuth'
 import { useSubcontractors } from '../../hooks/useSubcontractors'
+import { formatINR } from '../../lib/salaryUtils'
 import Modal from '../ui/Modal'
 import Spinner from '../ui/Spinner'
 import {
@@ -21,6 +24,7 @@ import {
   Users,
   ShieldCheck,
   Calendar,
+  IndianRupee,
   X
 } from 'lucide-react'
 
@@ -48,6 +52,9 @@ const getInitialFormState = () => ({
   emergencyContact: '',
   bloodGroup: '',
   specialization: '',
+  dailyRate: '',
+  siteRates: [],
+  tdsPercent: '',
   workers: [],
   status: 'Active',
   statusEffectiveDate: getTodayIsoDate(),
@@ -73,11 +80,27 @@ export default function SubcontractorManagementTab() {
   const [originalStatus, setOriginalStatus] = useState('Active')
   const [formData, setFormData] = useState(getInitialFormState)
   const [workerDraft, setWorkerDraft] = useState({ name: '', mobile: '', trade: '' })
+  const [siteRateDraft, setSiteRateDraft] = useState({ siteName: '', dailyRate: '' })
+  const [orgSiteOptions, setOrgSiteOptions] = useState([])
   const [formErrors, setFormErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState(null)
   const [copiedId, setCopiedId] = useState(null)
   const [selectedDetailsContractor, setSelectedDetailsContractor] = useState(null)
+
+  useEffect(() => {
+    if (!user?.orgId) return
+    getDoc(doc(db, 'organisations', user.orgId))
+      .then((snap) => {
+        if (!snap.exists()) return
+        const data = snap.data()
+        const reg = Array.isArray(data?.siteConfig?.regular) ? data.siteConfig.regular : []
+        const rare = Array.isArray(data?.siteConfig?.rare) ? data.siteConfig.rare : []
+        const rem = Array.isArray(data?.remarksOptions) ? data.remarksOptions : []
+        setOrgSiteOptions([...new Set([...reg, ...rare, ...rem].filter(Boolean))])
+      })
+      .catch(() => {})
+  }, [user?.orgId])
 
   const isAdmin = user?.role?.toLowerCase() === 'admin'
 
@@ -96,6 +119,7 @@ export default function SubcontractorManagementTab() {
     setOriginalStatus('Active')
     setFormData(getInitialFormState())
     setWorkerDraft({ name: '', mobile: '', trade: '' })
+    setSiteRateDraft({ siteName: '', dailyRate: '' })
     setFormErrors({})
     setIsModalOpen(true)
   }
@@ -108,6 +132,7 @@ export default function SubcontractorManagementTab() {
       name: String(prefillName || '').trim()
     })
     setWorkerDraft({ name: '', mobile: '', trade: '' })
+    setSiteRateDraft({ siteName: '', dailyRate: '' })
     setFormErrors({})
     setIsModalOpen(true)
   }
@@ -134,12 +159,16 @@ export default function SubcontractorManagementTab() {
       emergencyContact: contractor.emergencyContact || '',
       bloodGroup: contractor.bloodGroup || '',
       specialization: contractor.specialization || '',
+      dailyRate: contractor.dailyRate ? String(contractor.dailyRate) : '',
+      siteRates: Array.isArray(contractor.siteRates) ? contractor.siteRates : [],
+      tdsPercent: contractor.tdsPercent != null && contractor.tdsPercent !== 0 ? String(contractor.tdsPercent) : '',
       workers: Array.isArray(contractor.workers) ? contractor.workers : [],
       status: currentStatus,
       statusEffectiveDate: contractor.statusEffectiveDate || getTodayIsoDate(),
       notes: contractor.notes || ''
     })
     setWorkerDraft({ name: '', mobile: '', trade: '' })
+    setSiteRateDraft({ siteName: '', dailyRate: '' })
     setFormErrors({})
     setIsModalOpen(true)
   }
@@ -195,6 +224,31 @@ export default function SubcontractorManagementTab() {
     }))
   }
 
+  const handleAddSiteRate = () => {
+    const siteName = siteRateDraft.siteName.trim()
+    const rate = Number(siteRateDraft.dailyRate || 0)
+    if (!siteName || !Number.isFinite(rate) || rate <= 0) return
+    setFormData((prev) => {
+      const filtered = (prev.siteRates || []).filter(
+        (sr) => sr.siteName.trim().toLowerCase() !== siteName.toLowerCase()
+      )
+      return {
+        ...prev,
+        siteRates: [...filtered, { siteName, dailyRate: rate }]
+      }
+    })
+    setSiteRateDraft({ siteName: '', dailyRate: '' })
+  }
+
+  const handleRemoveSiteRate = (siteName) => {
+    setFormData((prev) => ({
+      ...prev,
+      siteRates: (prev.siteRates || []).filter(
+        (sr) => sr.siteName.trim().toLowerCase() !== String(siteName || '').trim().toLowerCase()
+      )
+    }))
+  }
+
   const isStatusTransition = Boolean(editingContractor && formData.status !== originalStatus)
 
   const validateForm = () => {
@@ -240,7 +294,19 @@ export default function SubcontractorManagementTab() {
           ]
         : formData.workers
 
-      const payload = { ...formData, workers: finalWorkers }
+      const draftSiteName = siteRateDraft.siteName.trim()
+      const draftSiteRate = Number(siteRateDraft.dailyRate || 0)
+      const finalSiteRates =
+        draftSiteName && Number.isFinite(draftSiteRate) && draftSiteRate > 0
+          ? [
+              ...(formData.siteRates || []).filter(
+                (sr) => sr.siteName.trim().toLowerCase() !== draftSiteName.toLowerCase()
+              ),
+              { siteName: draftSiteName, dailyRate: draftSiteRate }
+            ]
+          : formData.siteRates
+
+      const payload = { ...formData, workers: finalWorkers, siteRates: finalSiteRates }
 
       if (editingContractor) {
         await updateSubcontractor(editingContractor.id, payload, editingContractor)
@@ -610,6 +676,39 @@ export default function SubcontractorManagementTab() {
                         </div>
                       </div>
                     )}
+                    {/* Pay Rate, Site Overrides & TDS */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {Number(contractor.dailyRate) > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-mono font-bold text-emerald-800">
+                          <IndianRupee size={10} />
+                          {formatINR(contractor.dailyRate)}/day
+                        </span>
+                      ) : !isCompany && isUserPermitted ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(contractor)}
+                          className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 hover:bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 cursor-pointer"
+                        >
+                          <Plus size={10} />
+                          <span>Set Rate/day</span>
+                        </button>
+                      ) : null}
+
+                      {Array.isArray(contractor.siteRates) && contractor.siteRates.length > 0 && (
+                        <span
+                          title={contractor.siteRates.map((sr) => `${sr.siteName}: ${formatINR(sr.dailyRate)}`).join(', ')}
+                          className="inline-flex items-center rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
+                        >
+                          +{contractor.siteRates.length} site rate{contractor.siteRates.length > 1 ? 's' : ''}
+                        </span>
+                      )}
+
+                      {Number(contractor.tdsPercent) > 0 && (
+                        <span className="inline-flex items-center rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-700">
+                          TDS {contractor.tdsPercent}%
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Tax & KYC Pills */}
@@ -983,11 +1082,133 @@ export default function SubcontractorManagementTab() {
             </div>
           </div>
 
-          {/* Section 3: GPay & Bank Account Details */}
+          {/* Section 3: Daily Pay Rate, Site-Wise Rates & TDS */}
+          <div className="border-t border-slate-200 pt-4 space-y-3">
+            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider font-heading flex items-center gap-1.5">
+              <IndianRupee size={14} className="text-blue-600" />
+              <span>3. Pay / Salary Per Day, Site-Wise Rates & TDS %</span>
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
+                  {formData.contractorType === 'company'
+                    ? 'Default Daily Rate per Manpower (₹)'
+                    : 'Default Per-Day Salary / Wage (₹)'}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={formData.dailyRate}
+                  onChange={(e) => handleInputChange('dailyRate', e.target.value)}
+                  placeholder="e.g. 1500"
+                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm font-mono focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 outline-none"
+                />
+                <p className="text-[11px] text-slate-500 mt-1 font-body">
+                  Fallback rate when logging attendance at sites without a custom site rate.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-800 mb-1.5 font-body">
+                  Default TDS Deduction (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.1"
+                  value={formData.tdsPercent}
+                  onChange={(e) => handleInputChange('tdsPercent', e.target.value)}
+                  placeholder="e.g. 1 or 2 (0 if none)"
+                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm font-mono focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 outline-none"
+                />
+                <p className="text-[11px] text-slate-500 mt-1 font-body">
+                  Auto-applied & editable whenever recording payments in Operations → Sub-Contractor.
+                </p>
+              </div>
+            </div>
+
+            {/* Site-Specific Rate Overrides */}
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-slate-800 font-body">
+                  Site-Wise Daily Rate Overrides (Optional)
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  e.g. Site A ₹1,500/day, Site B ₹1,600/day
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="sm:col-span-6">
+                  <input
+                    type="text"
+                    list="subcontractor-mgmt-site-list"
+                    value={siteRateDraft.siteName}
+                    onChange={(e) => setSiteRateDraft((p) => ({ ...p, siteName: e.target.value }))}
+                    placeholder="Select or type Site name"
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 font-body outline-none"
+                  />
+                  <datalist id="subcontractor-mgmt-site-list">
+                    {orgSiteOptions.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="sm:col-span-4">
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={siteRateDraft.dailyRate}
+                    onChange={(e) => setSiteRateDraft((p) => ({ ...p, dailyRate: e.target.value }))}
+                    placeholder="₹ Rate/day (e.g. 1600)"
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm font-mono focus-visible:ring-1 focus-visible:ring-blue-600 placeholder:text-slate-400 text-slate-800 outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={handleAddSiteRate}
+                    className="h-9 w-full rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-heading flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {Array.isArray(formData.siteRates) && formData.siteRates.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {formData.siteRates.map((sr) => (
+                    <span
+                      key={sr.siteName}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900"
+                    >
+                      <span>{sr.siteName}:</span>
+                      <strong className="font-mono">{formatINR(sr.dailyRate)}/day</strong>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSiteRate(sr.siteName)}
+                        className="text-blue-600 hover:text-red-600 ml-0.5 cursor-pointer"
+                        aria-label={`Remove site rate ${sr.siteName}`}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 4: GPay & Bank Account Details */}
           <div className="border-t border-slate-200 pt-4">
             <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 font-heading flex items-center gap-1.5">
               <CreditCard size={14} className="text-emerald-600" />
-              <span>3. GPay & Bank Account Details</span>
+              <span>4. GPay & Bank Account Details</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -1076,7 +1297,7 @@ export default function SubcontractorManagementTab() {
           <div className="border-t border-slate-200 pt-4 space-y-3">
             <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider font-heading flex items-center gap-1.5">
               <Calendar size={14} className="text-amber-600" />
-              <span>4. Status & Additional Info</span>
+              <span>5. Status & Additional Info</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -1238,11 +1459,38 @@ export default function SubcontractorManagementTab() {
                   {selectedDetailsContractor.specialization || 'General'}
                 </span>
               </div>
-              <div className="col-span-2">
+              <div>
+                <span className="text-[10px] text-slate-500 uppercase font-semibold block">Default Daily Rate</span>
+                <span className="font-mono font-semibold text-emerald-700">
+                  {Number(selectedDetailsContractor.dailyRate) > 0 ? `${formatINR(selectedDetailsContractor.dailyRate)}/day` : 'Not set'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] text-slate-500 uppercase font-semibold block">Default TDS %</span>
+                <span className="font-mono font-semibold text-slate-900">
+                  {Number(selectedDetailsContractor.tdsPercent || 0)}%
+                </span>
+              </div>
+              <div>
                 <span className="text-[10px] text-slate-500 uppercase font-semibold block">Address</span>
                 <span className="text-slate-800">{selectedDetailsContractor.address || 'N/A'}</span>
               </div>
             </div>
+
+            {Array.isArray(selectedDetailsContractor.siteRates) && selectedDetailsContractor.siteRates.length > 0 && (
+              <div className="p-4 bg-white rounded-xl border border-slate-200">
+                <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-2">
+                  Site-Wise Daily Rate Overrides ({selectedDetailsContractor.siteRates.length})
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {selectedDetailsContractor.siteRates.map((sr) => (
+                    <span key={sr.siteName} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900">
+                      {sr.siteName}: <strong className="font-mono">{formatINR(sr.dailyRate)}/day</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {selectedDetailsContractor.contractorType === 'company' && Array.isArray(selectedDetailsContractor.workers) && selectedDetailsContractor.workers.length > 0 && (
               <div className="p-4 bg-white rounded-xl border border-slate-200">
