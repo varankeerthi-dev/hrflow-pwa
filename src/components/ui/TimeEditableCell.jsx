@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { formatTimeDisplay, convertShorthand, parseFlexibleTime } from '../../lib/timeUtils'
 
 export default function TimeEditableCell({
@@ -16,12 +16,44 @@ export default function TimeEditableCell({
   const [draftValue, setDraftValue] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
+  const draftRef = useRef('')
+  const isEditingRef = useRef(false)
+  const skipNextBlurRef = useRef(false)
 
   const displayValue = isEditing ? draftValue : (value ? formatTimeDisplay(value) : '')
 
+  const focusNextCell = () => {
+    setTimeout(() => {
+      const nextField = field === 'inTime' ? 'outTime' : 'inTime'
+      const nextRowIdx = field === 'outTime' ? rowIdx + 1 : rowIdx
+      const nextInput = document.querySelector(`[data-row="${scope}-${nextRowIdx}"][data-field="${nextField}"]`)
+      if (nextInput) {
+        nextInput.focus()
+      }
+    }, 50)
+  }
+
+  const applyCommittedTime = (time24, { advance = false } = {}) => {
+    skipNextBlurRef.current = true
+    isEditingRef.current = false
+    const formatted = formatTimeDisplay(time24)
+    draftRef.current = formatted
+    setDraftValue(formatted)
+    setIsEditing(false)
+    if (time24 !== value) {
+      onChange(time24)
+    }
+    if (advance) {
+      focusNextCell()
+    }
+  }
+
   const commitParsedTime = (val) => {
+    isEditingRef.current = false
     if (!val || !val.trim()) {
       if (value) onChange('')
+      draftRef.current = ''
+      setDraftValue('')
       setIsEditing(false)
       return
     }
@@ -30,10 +62,14 @@ export default function TimeEditableCell({
       if (parsed !== value) {
         onChange(parsed)
       }
-      setDraftValue(formatTimeDisplay(parsed))
+      const formatted = formatTimeDisplay(parsed)
+      draftRef.current = formatted
+      setDraftValue(formatted)
       setIsEditing(false)
     } else {
-      setDraftValue(value ? formatTimeDisplay(value) : '')
+      const fallback = value ? formatTimeDisplay(value) : ''
+      draftRef.current = fallback
+      setDraftValue(fallback)
       setIsEditing(false)
     }
   }
@@ -44,32 +80,17 @@ export default function TimeEditableCell({
     if (key === 'a' || key === 'p') {
       e.preventDefault()
       const period = key === 'a' ? 'AM' : 'PM'
-      const time24 = convertShorthand(draftValue, period)
+      const time24 = convertShorthand(draftRef.current || draftValue, period)
       if (time24) {
-        onChange(time24)
-        setIsEditing(false)
-        setTimeout(() => {
-          const nextField = field === 'inTime' ? 'outTime' : 'inTime'
-          const nextRowIdx = field === 'outTime' ? rowIdx + 1 : rowIdx
-          const nextInput = document.querySelector(`[data-row="${scope}-${nextRowIdx}"][data-field="${nextField}"]`)
-          if (nextInput) {
-            nextInput.focus()
-          }
-        }, 50)
+        applyCommittedTime(time24, { advance: true })
       }
       return
     }
     if (e.key === 'Enter') {
       e.preventDefault()
-      commitParsedTime(draftValue)
-      setTimeout(() => {
-        const nextField = field === 'inTime' ? 'outTime' : 'inTime'
-        const nextRowIdx = field === 'outTime' ? rowIdx + 1 : rowIdx
-        const nextInput = document.querySelector(`[data-row="${scope}-${nextRowIdx}"][data-field="${nextField}"]`)
-        if (nextInput) {
-          nextInput.focus()
-        }
-      }, 50)
+      skipNextBlurRef.current = true
+      commitParsedTime(draftRef.current || draftValue)
+      focusNextCell()
     }
   }
 
@@ -99,16 +120,40 @@ export default function TimeEditableCell({
               type="text"
               value={displayValue}
               onChange={(e) => {
-                setDraftValue(e.target.value)
+                const raw = e.target.value
+                skipNextBlurRef.current = false
+                isEditingRef.current = true
+                draftRef.current = raw
+                setDraftValue(raw)
                 setIsEditing(true)
+                if (e.nativeEvent?.inputType !== 'deleteContentBackward') {
+                  const trimmed = raw.trim().toLowerCase()
+                  if (/^\d{1,4}\s*[ap]$/.test(trimmed)) {
+                    const period = trimmed.endsWith('p') ? 'PM' : 'AM'
+                    const time24 = convertShorthand(trimmed, period)
+                    if (time24) {
+                      applyCommittedTime(time24, { advance: true })
+                    }
+                  }
+                }
               }}
               onFocus={(e) => {
-                setDraftValue(value ? formatTimeDisplay(value) : '')
+                const initial = value ? formatTimeDisplay(value) : ''
+                skipNextBlurRef.current = false
+                isEditingRef.current = true
+                draftRef.current = initial
+                setDraftValue(initial)
                 setIsEditing(true)
                 e.target.select()
               }}
               onBlur={() => {
-                commitParsedTime(draftValue)
+                if (skipNextBlurRef.current || !isEditingRef.current) {
+                  skipNextBlurRef.current = false
+                  isEditingRef.current = false
+                  setIsEditing(false)
+                  return
+                }
+                commitParsedTime(draftRef.current)
               }}
               onKeyDown={handleKeyDown}
               disabled={disabled}

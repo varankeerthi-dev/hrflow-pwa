@@ -11,7 +11,7 @@ import Spinner from '../ui/Spinner'
 import Modal from '../ui/Modal'
 import TimePicker from '../ui/TimePicker'
 import TimeEditableCell from '../ui/TimeEditableCell'
-import { formatTimeDisplay, convertShorthand } from '../../lib/timeUtils'
+import { formatTimeDisplay, convertShorthand, parseFlexibleTime } from '../../lib/timeUtils'
 import RemarksDropdown from '../ui/RemarksDropdown'
 import { isEmployeeActiveStatus } from '../../lib/employeeStatus'
 import { getEligibleAllowanceCategories, getAllowanceAmount } from '../../lib/allowanceRules'
@@ -1120,64 +1120,85 @@ function ModalTimeInput({ value, onChange, placeholder = "09:00 AM", backgroundC
   const [tempValue, setTempValue] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
+  const tempRef = useRef('')
+  const isEditingRef = useRef(false)
+  const skipNextBlurRef = useRef(false)
 
   useEffect(() => {
     if (!isEditing) {
-      setTempValue(value ? formatTimeDisplay(value) : '')
+      const formatted = value ? formatTimeDisplay(value) : ''
+      tempRef.current = formatted
+      setTempValue(formatted)
     }
   }, [value, isEditing])
+
+  const applyTime24 = (time24) => {
+    skipNextBlurRef.current = true
+    isEditingRef.current = false
+    const formatted = formatTimeDisplay(time24)
+    tempRef.current = formatted
+    setTempValue(formatted)
+    onChange(time24)
+    setIsEditing(false)
+  }
 
   const handleKeyDown = (e) => {
     const key = e.key.toLowerCase()
     if (key === 'a' || key === 'p') {
       e.preventDefault()
       const period = key === 'a' ? 'AM' : 'PM'
-      const time24 = convertShorthand(tempValue, period)
+      const time24 = convertShorthand(tempRef.current || tempValue, period)
       if (time24) {
-        onChange(time24)
-        setIsEditing(false)
+        applyTime24(time24)
       }
     } else if (key === 'enter') {
       e.preventDefault()
+      skipNextBlurRef.current = true
       commitInput()
     }
   }
 
   const handleChange = (e) => {
     const raw = e.target.value
+    skipNextBlurRef.current = false
+    isEditingRef.current = true
+    tempRef.current = raw
     setTempValue(raw)
     setIsEditing(true)
     const lower = raw.trim().toLowerCase()
-    if (lower.endsWith('a') || lower.endsWith('p')) {
+    if (e.nativeEvent?.inputType !== 'deleteContentBackward' && (lower.endsWith('a') || lower.endsWith('p'))) {
       const period = lower.endsWith('a') ? 'AM' : 'PM'
       const digitsOnly = lower.replace(/[^\d]/g, '')
       if (digitsOnly) {
         const time24 = convertShorthand(digitsOnly, period)
         if (time24) {
-          onChange(time24)
-          setIsEditing(false)
+          applyTime24(time24)
         }
       }
     }
   }
 
   const commitInput = () => {
+    const raw = tempRef.current
+    isEditingRef.current = false
     setIsEditing(false)
-    if (!tempValue.trim()) {
+    if (!raw || !raw.trim()) {
+      tempRef.current = ''
+      setTempValue('')
       onChange('')
       return
     }
-    const clean = tempValue.trim().toLowerCase()
-    const period = clean.includes('p') ? 'PM' : 'AM'
-    const digitsOnly = clean.replace(/[^\d]/g, '')
-    if (digitsOnly) {
-      const time24 = convertShorthand(digitsOnly, period)
-      if (time24) {
-        onChange(time24)
-        return
-      }
+    const parsed = parseFlexibleTime(raw)
+    if (parsed) {
+      const formatted = formatTimeDisplay(parsed)
+      tempRef.current = formatted
+      setTempValue(formatted)
+      onChange(parsed)
+      return
     }
-    setTempValue(value ? formatTimeDisplay(value) : '')
+    const fallback = value ? formatTimeDisplay(value) : ''
+    tempRef.current = fallback
+    setTempValue(fallback)
   }
 
   return (
@@ -1196,10 +1217,21 @@ function ModalTimeInput({ value, onChange, placeholder = "09:00 AM", backgroundC
             value={tempValue}
             onChange={handleChange}
             onFocus={(e) => {
+              skipNextBlurRef.current = false
+              isEditingRef.current = true
+              tempRef.current = value ? formatTimeDisplay(value) : ''
               setIsEditing(true)
               e.target.select()
             }}
-            onBlur={() => setTimeout(commitInput, 150)}
+            onBlur={() => setTimeout(() => {
+              if (skipNextBlurRef.current || !isEditingRef.current) {
+                skipNextBlurRef.current = false
+                isEditingRef.current = false
+                setIsEditing(false)
+                return
+              }
+              commitInput()
+            }, 150)}
             onKeyDown={handleKeyDown}
             className="w-full bg-transparent border-none outline-none px-2 text-[13px] font-medium text-center tabular-nums text-gray-800 placeholder-gray-400/40 h-7 cursor-text font-body"
             placeholder={placeholder}
