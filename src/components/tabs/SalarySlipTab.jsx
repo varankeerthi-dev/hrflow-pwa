@@ -20,7 +20,7 @@ import JSZip from 'jszip'
 import { usePayrollRuns } from '../../hooks/usePayrollRuns'
 import { isPeriodLocked } from '../../lib/payrollLock'
 import { isEmployeeActiveStatus } from '../../lib/employeeStatus'
-import { FleetSecondaryTabs } from '../ui/FleetSecondaryTabs'
+import { NestedFolderTabs } from '../ui/NestedFolderTabs'
 import { Table as ReusableTable } from '../table/Table'
 import { leaveCoverageCol } from '../../lib/firestore'
 import { resolveDailyClassification } from '../../lib/leaveLifecycle'
@@ -2926,11 +2926,12 @@ export default function SalarySlipTab({ defaultSummarySubTab = 'overview', defau
 
   return (
     <div className="flex h-full bg-white text-gray-900 overflow-hidden flex-col">
-      <FleetSecondaryTabs
+      <NestedFolderTabs
         tabs={PAYROLL_SUB_TABS}
         activeTabId={activeTab}
         onTabChange={(tab) => setActiveTab(tab.id)}
         ariaLabel="Payroll sections"
+        containerClassName="px-2"
       />
       <div className="flex-1 px-6 pb-6 pt-3 overflow-hidden flex flex-col">
         {activeTab === 'full-summary' && (

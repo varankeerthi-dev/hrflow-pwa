@@ -30,7 +30,7 @@ import {
   Clock
 } from 'lucide-react'
 import Spinner from '../ui/Spinner'
-import { ModulePillTabs } from '../ui/ModulePillTabs'
+import { NestedFolderTabs } from '../ui/NestedFolderTabs'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
 import { storage } from '../../lib/firebase'
@@ -315,16 +315,16 @@ export default function VehicleManagementTab({ initialSubTab = 'mileage-tracker'
     <div className="fleet-vehicle-shell flex h-full flex-col selection:bg-emerald-100 selection:text-emerald-950">
 
 
-      <ModulePillTabs
-        className="mx-4 mt-3"
+      <NestedFolderTabs
         tabs={[
-          { id: 'mileage-tracker', label: 'Mileage Tracker' },
-          { id: 'all-vehicles', label: 'Vehicle list' },
-          { id: 'service-complaints', label: 'Maintenance' }
+          { id: 'mileage-tracker', label: 'Mileage Tracker', tone: 'emerald' },
+          { id: 'all-vehicles', label: 'Vehicle list', tone: 'teal' },
+          { id: 'service-complaints', label: 'Maintenance', tone: 'amber' }
         ]}
         activeTabId={activeSubTab}
         onTabChange={(tab) => setActiveSubTab(tab.id)}
         ariaLabel="Vehicle sections"
+        containerClassName="px-2"
       />
 
       {activeSubTab === 'mileage-tracker' ? (

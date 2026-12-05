@@ -52,7 +52,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore'
 import Spinner from '../ui/Spinner'
 import Modal from '../ui/Modal'
 import ChecklistView from '../../modules/checklist/components/ChecklistView'
-import { SubTabsNav } from '../ui/SubTabsNav'
+import { NestedFolderTabs } from '../ui/NestedFolderTabs'
 import { isEmployeeActiveStatus } from '../../lib/employeeStatus'
 import TaskChecklistBuilder from '../tasks/TaskChecklistBuilder'
 import TaskProgress from '../tasks/TaskProgress'
@@ -3075,39 +3075,22 @@ export default function TasksTab({ defaultSubTab, onSubTabChange }) {
       `}</style>
 
       {/* BEGIN: Compact Toolbar Row (Row 1) */}
-      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30 px-4 md:px-6 shrink-0">
-        <div className="w-full flex items-center justify-between gap-3 h-12 flex-wrap sm:flex-nowrap">
-          {/* Sub-tabs Navigation */}
-          <nav className="flex items-center gap-1 sm:gap-2 text-xs font-medium overflow-x-auto no-scrollbar py-1">
-            {TABS.map(tab => {
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-700 font-semibold shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                  }`}
-                >
-                  <span className="shrink-0">{tab.icon}</span>
-                  <span>{tab.label}</span>
-                </button>
-              )
-            })}
-          </nav>
-
-          {/* Right Controls: Open tasks counter, View Switcher & New Task button */}
-          {['team', 'personal'].includes(activeTab) && (
-            <div className="flex items-center gap-2.5 shrink-0 py-1">
-              <span className="hidden lg:inline-flex text-xs font-medium text-slate-500 font-body">
+      <NestedFolderTabs
+        className="sticky top-0 z-30"
+        containerClassName="w-full md:px-6"
+        tabs={TABS}
+        activeTabId={activeTab}
+        onTabChange={(tab) => setActiveTab(tab.id)}
+        ariaLabel="Task views"
+        rightContent={
+          ['team', 'personal'].includes(activeTab) ? (
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="hidden lg:inline-flex text-xs font-medium text-slate-600 font-body">
                 {openTasksCount} open {openTasksCount === 1 ? 'task' : 'tasks'}
               </span>
 
               {/* View Switcher */}
-              <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 text-xs font-medium text-slate-600">
+              <div className="flex items-center bg-white/80 p-0.5 rounded-lg text-xs font-medium text-slate-600">
                 {[
                   { id: 'board', icon: <Layout size={13} />, label: 'Board' },
                   { id: 'table', icon: <Table size={13} />, label: 'Table' },
@@ -3121,7 +3104,7 @@ export default function TasksTab({ defaultSubTab, onSubTabChange }) {
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition-all cursor-pointer ${
                       viewMode === m.id
                         ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
                     {m.icon}
@@ -3140,9 +3123,9 @@ export default function TasksTab({ defaultSubTab, onSubTabChange }) {
                 <span>New Task</span>
               </button>
             </div>
-          )}
-        </div>
-      </header>
+          ) : null
+        }
+      />
       {/* END: Compact Toolbar Row */}
 
       {/* BEGIN: Filter Row (Row 2) */}

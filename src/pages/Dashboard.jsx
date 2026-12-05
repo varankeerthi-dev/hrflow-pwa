@@ -41,6 +41,7 @@ import {
 } from 'lucide-react'
 import ActivityLogSidebar from '../components/ui/ActivityLogSidebar'
 import OrganizationSwitcher from '../components/ui/OrganizationSwitcher'
+import { NestedFolderTabs } from '../components/ui/NestedFolderTabs'
 import AttendanceTab from '../components/tabs/AttendanceTab'
 import CorrectionTab from '../components/tabs/CorrectionTab'
 import ApprovalsTab from '../components/tabs/ApprovalsTab'
@@ -864,90 +865,54 @@ export default function Dashboard() {
                 {(() => {
                   const activeGroup = getActiveGroup()
                   if (activeGroup) {
+                    const groupTabs = activeGroup.children
+                      .map(childId => visibleTabs.find(t => t.id === childId))
+                      .filter(Boolean)
                     return (
-                      <div className="w-full border-b border-gray-200 bg-white/80 backdrop-blur-md shrink-0">
-                        <div className="flex items-center gap-1 px-4 overflow-x-auto no-scrollbar">
-                          {activeGroup.children.map(childId => {
-                            const childTab = visibleTabs.find(t => t.id === childId)
-                            if (!childTab) return null
-                            const isActive = activeTab === childId
-                            return (
-                              <button
-                                key={childId}
-                                onClick={() => navigateToTab(childId)}
-                                className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                  isActive
-                                    ? 'border-blue-600 text-blue-700'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                                }`}
-                              >
-                                {childTab.label}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
+                      <NestedFolderTabs
+                        tabs={groupTabs}
+                        activeTabId={activeTab}
+                        onTabChange={(tab) => navigateToTab(tab.id)}
+                        ariaLabel={`${activeGroup.label} sections`}
+                        containerClassName=""
+                      />
                     )
                   }
                   const activeTabData = visibleTabs.find(t => t.id === activeTab)
                   if (activeTabData && activeTab !== 'operations') {
                     if (activeTab === 'attendance' || activeTab === 'attendance-list') {
                       const attendanceTabs = [
-                        { id: 'attendance', label: 'Attendance', tone: 'att-subtab-emerald' },
-                        { id: 'grid', label: 'Attendance Register', tone: 'att-subtab-teal' },
-                        { id: 'monthly-summary', label: 'Monthly Summary', tone: 'att-subtab-amber' },
+                        { id: 'attendance', label: 'Attendance', tone: 'emerald' },
+                        { id: 'grid', label: 'Attendance Register', tone: 'teal' },
+                        { id: 'monthly-summary', label: 'Monthly Summary', tone: 'amber' },
                         ...(enableSubcontractor
-                          ? [{ id: 'subcontractor-log', label: 'Log Sub-Contractor', tone: 'att-subtab-plum' }]
+                          ? [{ id: 'subcontractor-log', label: 'Log Sub-Contractor', tone: 'plum' }]
                           : []),
                       ]
                       return (
-                        <div className="att-subtabs-tray w-full shrink-0">
-                          <div
-                            role="tablist"
-                            aria-label="Attendance views"
-                            className="att-subtabs-list max-w-[1300px] mx-auto no-scrollbar"
-                          >
-                            {attendanceTabs.map(tab => {
-                              const isActive = effectiveAttendanceSubTab === tab.id
-                              return (
-                                <button
-                                  key={tab.id}
-                                  role="tab"
-                                  aria-selected={isActive}
-                                  onClick={() => setAttendanceSubTab(tab.id)}
-                                  className={`att-subtab ${tab.tone} ${isActive ? 'att-subtab-active' : ''}`}
-                                >
-                                  {tab.label}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
+                        <NestedFolderTabs
+                          tabs={attendanceTabs}
+                          activeTabId={effectiveAttendanceSubTab}
+                          onTabChange={(tab) => setAttendanceSubTab(tab.id)}
+                          ariaLabel="Attendance views"
+                        />
                       )
                     }
                     if (activeTab === 'advance' || activeTab === 'expense') {
-                      const advanceModules = ['Add Advance', 'Add Expense', 'Cash Summary', 'Reports']
+                      const advanceModules = [
+                        { id: 'Add Advance', label: 'Add Advance', tone: 'emerald' },
+                        { id: 'Add Expense', label: 'Add Expense', tone: 'teal' },
+                        { id: 'Cash Summary', label: 'Cash Summary', tone: 'amber' },
+                        { id: 'Reports', label: 'Reports', tone: 'plum' },
+                      ]
                       return (
-                        <div className="w-full sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-md shrink-0 shadow-sm">
-                          <div className="flex items-center gap-1 px-4 max-w-[1300px] mx-auto overflow-x-auto no-scrollbar">
-                            {advanceModules.map(mod => {
-                              const isActive = advanceSubTab === mod
-                              return (
-                                <button
-                                  key={mod}
-                                  onClick={() => setAdvanceSubTab(mod)}
-                                  className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                    isActive
-                                      ? 'border-blue-600 text-blue-700'
-                                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                                  }`}
-                                >
-                                  {mod}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
+                        <NestedFolderTabs
+                          className="sticky top-0 z-30"
+                          tabs={advanceModules}
+                          activeTabId={advanceSubTab}
+                          onTabChange={(tab) => setAdvanceSubTab(tab.id)}
+                          ariaLabel="Advance and expense views"
+                        />
                       )
                     }
                     if (activeTab === 'tasks') {
