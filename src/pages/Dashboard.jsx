@@ -368,7 +368,7 @@ export default function Dashboard() {
 
   const [tabSearchParams, setTabSearchParams] = useSearchParams()
 
-  const navigateToTab = (tabId) => {
+  const navigateToTab = (tabId, options = {}) => {
     if (attendanceDirty && tabId !== activeTab) {
       const ok = window.confirm('You have unsaved attendance changes. Leaving now will lose your entered data. Continue?')
       if (!ok) return false
@@ -390,15 +390,17 @@ export default function Dashboard() {
       return true
     }
     if (tabId === 'attendance' || tabId === 'attendance-list') {
+      const nextSubTab = options.attendanceSubTab || 'attendance'
       setActiveTab(tabId)
-      setAttendanceSubTab('attendance')
-      setTabSearchParams({ tab: tabId })
+      setAttendanceSubTab(nextSubTab)
+      setTabSearchParams(nextSubTab !== 'attendance' ? { tab: tabId, sub: nextSubTab } : { tab: tabId })
       return true
     }
     if (tabId === 'tasks') {
+      const nextTasksSubTab = options.tasksSubTab || 'team'
       setActiveTab('tasks')
-      setTasksSubTab('team')
-      setTabSearchParams({ tab: 'tasks', tasksTab: 'team' })
+      setTasksSubTab(nextTasksSubTab)
+      setTabSearchParams({ tab: 'tasks', tasksTab: nextTasksSubTab })
       return true
     }
     if (tabId !== activeTab) {
@@ -701,21 +703,21 @@ export default function Dashboard() {
     <div className="h-screen bg-white flex flex-col overflow-hidden">
       {showLog && <ActivityLogSidebar orgId={user?.orgId} onClose={() => setShowLog(false)} />}
 
-      <header className="fixed top-0 left-0 right-0 z-[60] bg-white/80 backdrop-blur-md border-b border-gray-200/80 h-14 shrink-0 px-4 flex items-center justify-between shadow-sm">
+      <header className="topbar-shell fixed top-0 left-0 right-0 z-[60] backdrop-blur-md h-14 shrink-0 px-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 hover:bg-indigo-50 rounded-xl text-gray-500 hover:text-indigo-600 md:hidden transition duration-200"><Menu size={18} /></button>
+          <button onClick={() => setIsMobileMenuOpen(true)} className="topbar-icon-btn p-2 rounded-xl md:hidden cursor-pointer" aria-label="Open Menu"><Menu size={18} /></button>
           <div className="flex items-center gap-2.5">
             {orgSettings?.logoURL && !logoError ? (
               <img 
                 src={orgSettings.logoURL} 
                 alt="Logo" 
-                className="w-8 h-8 rounded-xl object-cover shadow-sm ring-2 ring-gray-100"
+                className="w-8 h-8 rounded-xl object-cover bg-white/95 p-0.5 shadow-sm ring-1 ring-[var(--topbar-item-hover-border)]"
                 onError={() => setLogoError(true)} 
               />
             ) : (
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-sm"><Building2 size={16} className="text-white" /></div>
+              <div className="w-8 h-8 rounded-xl bg-[var(--topbar-active-bg)] ring-1 ring-[var(--topbar-active-border)] flex items-center justify-center shadow-sm"><Building2 size={16} className="text-white" /></div>
             )}
-            <span className="text-sm font-bold text-gray-900 tracking-tight">{orgSettings?.name || user?.orgName || 'HRFlow'}</span>
+            <span className="topbar-org-name text-sm font-bold font-heading tracking-tight">{orgSettings?.name || user?.orgName || 'HRFlow'}</span>
           </div>
 
           {/* Quick Access Bar */}
@@ -737,7 +739,7 @@ export default function Dashboard() {
             })
             if (quickActions.length === 0) return null
             return (
-              <div className="hidden lg:flex items-center gap-2.5 ml-8 pl-8 border-l border-gray-200/80">
+              <div className="hidden lg:flex items-center gap-2 ml-8">
                 {quickActions.map(item => {
                   const isActive = (item.tab === 'expense'
                     ? (activeTab === 'advance' && advanceSubTab === 'Add Expense')
@@ -749,35 +751,23 @@ export default function Dashboard() {
                   return (
                     <div key={item.label} className="relative group">
                       <button 
+                        aria-current={isActive ? 'page' : undefined}
                         onClick={() => { 
-                          if (item.tab === 'tasks' && item.tasksSubTab) {
-                            setActiveTab('tasks')
-                            setTasksSubTab(item.tasksSubTab)
-                            setTabSearchParams({ tab: 'tasks', tasksTab: item.tasksSubTab })
-                            return
-                          }
-                          if (!navigateToTab(item.tab)) return
-                          if (item.tab === 'attendance-list' && item.attendanceSubTab) setAttendanceSubTab(item.attendanceSubTab);
+                          if (!navigateToTab(item.tab, { attendanceSubTab: item.attendanceSubTab, tasksSubTab: item.tasksSubTab })) return
                           if (item.tab === 'salary-slip' && item.salaryActiveTab) setSalaryActiveTab(item.salaryActiveTab); 
                           if (item.tab === 'salary-slip' && item.salarySubTab) setSalarySubTab(item.salarySubTab); 
                         }} 
-                        className={`px-3.5 h-8.5 rounded-lg text-[13px] font-semibold whitespace-nowrap hover:scale-105 active:scale-[0.98] transition duration-150 flex items-center gap-1.5 cursor-pointer ${
-                          item.label === 'Daily Checklist'
-                            ? isActive
-                              ? 'bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs'
-                              : 'bg-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent shadow-none'
-                            : isActive
-                              ? 'bg-indigo-50 text-indigo-700 shadow-sm border border-indigo-100/50' 
-                              : 'bg-white text-zinc-600 hover:bg-zinc-50 border border-zinc-200/60 shadow-sm'
+                        className={`px-3.5 h-8.5 rounded-lg text-[13px] font-semibold font-heading whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                          isActive ? 'topbar-quick-btn-active' : 'topbar-quick-btn'
                         }`}
                       >
-                        <span className={item.label === 'Daily Checklist' ? (isActive ? 'text-slate-700' : 'text-slate-400') : (isActive ? 'text-indigo-600' : 'text-zinc-400')}>
+                        <span className={isActive ? 'text-white' : 'text-[var(--topbar-fg)] group-hover:text-white transition-colors'}>
                           {item.icon}
                         </span>
-                        {item.label}
+                        <span>{item.label}</span>
                       </button>
                       
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 invisible group-hover:visible opacity-0 scale-95 origin-top group-hover:opacity-100 group-hover:scale-100 transition duration-150 bg-zinc-950 text-white text-[11px] font-semibold py-1.5 px-3 rounded-lg shadow-md whitespace-nowrap z-50 pointer-events-none flex flex-col items-center">
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 invisible group-hover:visible opacity-0 scale-95 origin-top group-hover:opacity-100 group-hover:scale-100 transition duration-150 bg-zinc-950 text-white border border-[var(--topbar-border)] text-[11px] font-semibold py-1.5 px-3 rounded-lg shadow-md whitespace-nowrap z-50 pointer-events-none flex flex-col items-center">
                         <span className="text-zinc-400 text-[9px] uppercase tracking-wider font-bold mb-0.5">{item.label}</span>
                         <span>{item.tooltip}</span>
                         {/* Arrow */}
@@ -794,28 +784,28 @@ export default function Dashboard() {
         <div className="flex items-center gap-4">
           {/* Organization Switcher - Only show if user has organizations */}
           {user?.orgId && <OrganizationSwitcher />}
-          <div className="h-6 w-px bg-gray-200 hidden sm:block"></div>
+          <div className="h-6 w-px topbar-divider hidden sm:block"></div>
           
           <button 
             onClick={() => { if (navigateToTab('portal')) setPortalSubTab('profile') }} 
             title="Profile" 
-            className="hidden sm:flex items-center gap-2.5 p-1.5 px-2.5 bg-slate-100/80 hover:bg-slate-100 border border-slate-200/60 rounded-xl transition-colors group cursor-pointer"
+            className="topbar-profile-btn hidden sm:flex items-center gap-2.5 p-1.5 px-2.5 rounded-xl group cursor-pointer"
           >
             {(currentEmployee?.photoURL || user?.photoURL) ? (
-              <img src={currentEmployee?.photoURL || user?.photoURL} alt="Profile" className="w-7 h-7 rounded-full object-cover shadow-2xs border border-white" />
+              <img src={currentEmployee?.photoURL || user?.photoURL} alt="Profile" className="w-7 h-7 rounded-full object-cover shadow-2xs border border-[var(--topbar-item-hover-border)]" />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs">{getInitials(user?.name)}</div>
+              <div className="w-7 h-7 rounded-full bg-[var(--topbar-active-bg)] text-white ring-1 ring-[var(--topbar-item-hover-border)] font-bold flex items-center justify-center text-xs shadow-2xs">{getInitials(user?.name)}</div>
             )}
             <div className="flex flex-col items-start text-left min-w-0">
-              <span className="text-xs font-medium text-slate-900 leading-tight group-hover:text-blue-600 transition-colors truncate max-w-[120px]">
+              <span className="text-xs font-medium text-[var(--topbar-fg)] leading-tight group-hover:text-white transition-colors truncate max-w-[120px]">
                 {user?.name?.split(' ').map((n, i) => i === 0 ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : n.toLowerCase()).join(' ')}
               </span>
-              <span className="text-[11px] text-slate-500 truncate max-w-[120px]">{user?.email || user?.role || 'Staff'}</span>
+              <span className="text-[11px] text-[var(--topbar-fg-muted)] truncate max-w-[120px]">{user?.email || user?.role || 'Staff'}</span>
             </div>
           </button>
-          <div className="h-6 w-px bg-gray-200 hidden sm:block"></div>
-          <button onClick={() => setShowLog(s => !s)} title="Activity Log" className={`p-2.5 rounded-md transition-colors ${showLog ? 'bg-indigo-100 text-indigo-600' : 'text-gray-500 hover:text-indigo-600 hover:bg-indigo-50'}`}><History size={16} /></button>
-          <button onClick={logout} title="Logout" className="p-2.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"><LogOut size={16} /></button>
+          <div className="h-6 w-px topbar-divider hidden sm:block"></div>
+          <button onClick={() => setShowLog(s => !s)} title="Activity Log" className={`topbar-icon-btn p-2.5 rounded-md cursor-pointer ${showLog ? 'topbar-icon-btn-active' : ''}`}><History size={16} /></button>
+          <button onClick={logout} title="Logout" className="topbar-icon-btn topbar-icon-btn-danger p-2.5 rounded-md cursor-pointer"><LogOut size={16} /></button>
         </div>
       </header>
 
@@ -902,51 +892,35 @@ export default function Dashboard() {
                   const activeTabData = visibleTabs.find(t => t.id === activeTab)
                   if (activeTabData && activeTab !== 'operations') {
                     if (activeTab === 'attendance' || activeTab === 'attendance-list') {
+                      const attendanceTabs = [
+                        { id: 'attendance', label: 'Attendance', tone: 'att-subtab-emerald' },
+                        { id: 'grid', label: 'Attendance Register', tone: 'att-subtab-teal' },
+                        { id: 'monthly-summary', label: 'Monthly Summary', tone: 'att-subtab-amber' },
+                        ...(enableSubcontractor
+                          ? [{ id: 'subcontractor-log', label: 'Log Sub-Contractor', tone: 'att-subtab-plum' }]
+                          : []),
+                      ]
                       return (
-                        <div className="w-full border-b border-gray-200 bg-white/80 backdrop-blur-md shrink-0">
-                          <div className="flex items-center gap-1 px-4 max-w-[1300px] mx-auto overflow-x-auto no-scrollbar">
-                            <button
-                              onClick={() => setAttendanceSubTab('attendance')}
-                              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                attendanceSubTab === 'attendance'
-                                  ? 'border-blue-600 text-blue-700'
-                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                              }`}
-                            >
-                              Attendance
-                            </button>
-                            <button
-                              onClick={() => setAttendanceSubTab('grid')}
-                              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                attendanceSubTab === 'grid'
-                                  ? 'border-blue-600 text-blue-700'
-                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                              }`}
-                            >
-                              Attendance Register
-                            </button>
-                            <button
-                              onClick={() => setAttendanceSubTab('monthly-summary')}
-                              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                attendanceSubTab === 'monthly-summary'
-                                  ? 'border-blue-600 text-blue-700'
-                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                              }`}
-                            >
-                              Monthly Summary
-                            </button>
-                            {enableSubcontractor && (
-                              <button
-                                onClick={() => setAttendanceSubTab('subcontractor-log')}
-                                className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors duration-150 ${
-                                  attendanceSubTab === 'subcontractor-log'
-                                    ? 'border-blue-600 text-blue-700'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                                }`}
-                              >
-                                Log Sub-Contractor
-                              </button>
-                            )}
+                        <div className="att-subtabs-tray w-full shrink-0">
+                          <div
+                            role="tablist"
+                            aria-label="Attendance views"
+                            className="att-subtabs-list max-w-[1300px] mx-auto no-scrollbar"
+                          >
+                            {attendanceTabs.map(tab => {
+                              const isActive = effectiveAttendanceSubTab === tab.id
+                              return (
+                                <button
+                                  key={tab.id}
+                                  role="tab"
+                                  aria-selected={isActive}
+                                  onClick={() => setAttendanceSubTab(tab.id)}
+                                  className={`att-subtab ${tab.tone} ${isActive ? 'att-subtab-active' : ''}`}
+                                >
+                                  {tab.label}
+                                </button>
+                              )
+                            })}
                           </div>
                         </div>
                       )

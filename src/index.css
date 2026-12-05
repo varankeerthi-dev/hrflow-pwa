@@ -76,6 +76,31 @@
   /* Fonts - Unified to Inter font */
   --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Top Quick Access Header Bar (OKLCH Executive Cobalt-Navy Palette, constant H=258) */
+  --topbar-bg: oklch(0.245 0.062 258);
+  --topbar-border: oklch(0.355 0.068 258);
+  --topbar-divider: oklch(0.985 0.015 258 / 0.18);
+  --topbar-fg: oklch(0.985 0.004 258);
+  --topbar-fg-muted: oklch(0.86 0.035 258);
+  --topbar-item-bg: oklch(0.985 0.015 258 / 0.08);
+  --topbar-item-border: oklch(0.985 0.015 258 / 0.15);
+  --topbar-item-hover-bg: oklch(0.985 0.015 258 / 0.18);
+  --topbar-item-hover-border: oklch(0.985 0.02 258 / 0.36);
+  --topbar-active-bg: oklch(0.505 0.17 258);
+  --topbar-active-hover-bg: oklch(0.545 0.18 258);
+  --topbar-active-border: oklch(0.74 0.115 258 / 0.65);
+  --topbar-active-indicator: oklch(0.82 0.115 195);
+  --topbar-danger-hover-bg: oklch(0.42 0.145 22 / 0.88);
+  --topbar-danger-hover-fg: oklch(0.9 0.048 22);
+}
+
+@media (color-gamut: p3) {
+  :root {
+    --topbar-active-bg: oklch(0.505 0.21 258);
+    --topbar-active-hover-bg: oklch(0.545 0.22 258);
+    --topbar-active-indicator: oklch(0.82 0.16 195);
+  }
 }
 
 body {
@@ -786,6 +811,222 @@ table.chronos-matrix th {
   background-color: var(--color-bg-secondary);
   border-color: var(--color-border);
   color: var(--color-text-primary);
+}
+
+/* ─── Top Quick Access Header Bar (OKLCH) ─────────────────────── */
+.topbar-shell {
+  background-color: var(--topbar-bg);
+  border-bottom: 1px solid var(--topbar-border);
+  color: var(--topbar-fg);
+}
+
+.topbar-org-name {
+  color: var(--topbar-fg);
+}
+
+.topbar-divider {
+  background-color: var(--topbar-divider);
+}
+
+.topbar-quick-btn,
+.topbar-quick-btn-active {
+  position: relative;
+  color: oklch(1 0 0);
+  border: none;
+  outline: none;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.topbar-quick-btn {
+  background-color: transparent;
+}
+
+.topbar-quick-btn:hover {
+  background-color: var(--topbar-item-hover-bg);
+  transform: translateY(-1px);
+}
+
+.topbar-quick-btn-active {
+  background-color: var(--topbar-active-bg);
+}
+
+.topbar-quick-btn-active:hover {
+  background-color: var(--topbar-active-hover-bg);
+}
+
+.topbar-quick-btn:active,
+.topbar-quick-btn-active:active {
+  transform: scale(0.97);
+}
+
+.topbar-icon-btn {
+  color: var(--topbar-fg);
+  background-color: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.topbar-icon-btn:hover {
+  background-color: var(--topbar-item-hover-bg);
+  color: oklch(1 0 0);
+}
+
+.topbar-icon-btn:active {
+  transform: scale(0.96);
+}
+
+.topbar-icon-btn-active {
+  background-color: var(--topbar-active-bg);
+  color: oklch(1 0 0);
+}
+
+.topbar-icon-btn-danger:hover {
+  background-color: var(--topbar-danger-hover-bg);
+  color: var(--topbar-danger-hover-fg);
+}
+
+.topbar-profile-btn {
+  background-color: var(--topbar-item-bg);
+  border: 1px solid var(--topbar-item-border);
+  color: var(--topbar-fg);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.topbar-profile-btn:hover,
+.topbar-profile-btn-open {
+  background-color: var(--topbar-item-hover-bg);
+  border-color: var(--topbar-item-hover-border);
+}
+
+.topbar-profile-btn:active {
+  transform: scale(0.98);
+}
+
+.topbar-quick-btn:focus-visible,
+.topbar-quick-btn-active:focus-visible,
+.topbar-icon-btn:focus-visible,
+.topbar-profile-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--topbar-active-indicator);
+}
+
+/* ─── Attendance Nested Folder Sub-Tabs (OKLCH Multi-Hue + Typography) ─── */
+.att-subtabs-tray {
+  --att-tray-bg: oklch(0.948 0.011 170);
+  background-color: var(--att-tray-bg);
+  border: none;
+  font-synthesis: none;
+}
+
+.att-subtabs-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding-block-start: 8px;
+  padding-inline: 16px;
+  overflow-x: auto;
+}
+
+@media (min-width: 640px) {
+  .att-subtabs-list {
+    overflow: visible;
+  }
+}
+
+.att-subtab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding-inline: 16px;
+  padding-block: 7px;
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border: none;
+  box-shadow: none;
+  background-color: var(--tab-bg);
+  color: var(--tab-fg);
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.008em;
+  text-align: start;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.att-subtab:hover:not(.att-subtab-active) {
+  background-color: var(--tab-hover-bg);
+  color: var(--tab-fg-active);
+}
+
+.att-subtab-active {
+  z-index: 2;
+  padding-block-start: 8px;
+  padding-block-end: 8px;
+  border: none;
+  border-bottom: none;
+  box-shadow: none;
+  background-color: oklch(1 0 0);
+  color: var(--tab-fg-active);
+  font-weight: 600;
+}
+
+.att-subtab-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background-color: oklch(1 0 0);
+  pointer-events: none;
+}
+
+.att-subtab:focus-visible {
+  outline: 2px solid var(--tab-accent);
+  outline-offset: -2px;
+}
+
+.att-subtab-emerald {
+  --tab-bg: oklch(0.91 0.05 158);
+  --tab-hover-bg: oklch(0.955 0.019 158);
+  --tab-accent: oklch(0.58 0.109 158);
+  --tab-fg: oklch(0.38 0.04 158);
+  --tab-fg-active: oklch(0.34 0.052 158);
+}
+
+.att-subtab-teal {
+  --tab-bg: oklch(0.91 0.049 194);
+  --tab-hover-bg: oklch(0.955 0.019 194);
+  --tab-accent: oklch(0.58 0.079 194);
+  --tab-fg: oklch(0.38 0.029 194);
+  --tab-fg-active: oklch(0.34 0.038 194);
+}
+
+.att-subtab-amber {
+  --tab-bg: oklch(0.91 0.026 76);
+  --tab-hover-bg: oklch(0.955 0.01 76);
+  --tab-accent: oklch(0.58 0.097 76);
+  --tab-fg: oklch(0.38 0.036 76);
+  --tab-fg-active: oklch(0.34 0.046 76);
+}
+
+.att-subtab-plum {
+  --tab-bg: oklch(0.91 0.02 312);
+  --tab-hover-bg: oklch(0.955 0.008 312);
+  --tab-accent: oklch(0.58 0.232 312);
+  --tab-fg: oklch(0.38 0.086 312);
+  --tab-fg-active: oklch(0.34 0.111 312);
 }
 
 @media print {

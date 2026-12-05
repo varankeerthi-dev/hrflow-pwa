@@ -182,31 +182,30 @@ export default function OrganizationSwitcher() {
           onClick={() => { if (canSwitch) setIsOpen(!isOpen); else setShowJoinModal(true) }}
           disabled={isLoading}
           className={`
-            flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all
-            ${canSwitch ? 'hover:bg-zinc-100 cursor-pointer' : 'hover:bg-zinc-100 cursor-pointer'}
+            topbar-profile-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl cursor-pointer
             ${isLoading ? 'opacity-70' : ''}
-            ${isOpen ? 'bg-zinc-100' : ''}
+            ${isOpen ? 'topbar-profile-btn-open' : ''}
           `}
           title={canSwitch ? `Current: ${currentOrg.orgName} (${currentOrg.role})` : currentOrg.orgName}
         >
-          <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700">
+          <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--topbar-active-bg)] text-white ring-1 ring-[var(--topbar-item-hover-border)]">
             <Building2 size={14} />
           </div>
           <div className="hidden sm:flex flex-col items-start">
-            <span className="text-[10px] font-semibold text-zinc-900 leading-tight max-w-[100px] truncate">
+            <span className="text-[11px] font-semibold text-[var(--topbar-fg)] leading-tight max-w-[110px] truncate">
               {currentOrg.orgName}
             </span>
-            <span className="text-[9px] font-medium text-zinc-500 uppercase tracking-wide">
+            <span className="text-[9px] font-medium text-[var(--topbar-fg-muted)] uppercase tracking-wide">
               {currentOrg.role}
             </span>
           </div>
           {canSwitch && (
             <ChevronDown 
               size={12} 
-              className={`text-zinc-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+              className={`text-[var(--topbar-fg-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`}
             />
           )}
-          {isLoading && <Loader2 size={12} className="animate-spin text-zinc-400" />}
+          {isLoading && <Loader2 size={12} className="animate-spin text-[var(--topbar-fg-muted)]" />}
         </button>
 
         {/* Dropdown Menu */}
